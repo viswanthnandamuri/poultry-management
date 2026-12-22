@@ -1,0 +1,16 @@
+layer_farm:
+  target: dev
+  outputs:
+    dev: &local
+      type: postgres
+      host: "{{ env_var('FARM_SOCKET') }}"
+      port: 5432
+      user: ORG-DEMO
+      password: "{{ env_var('DBT_ENV_SECRET_FARM_PASSWORD') }}"
+      dbname: layer_dev
+      schema: report
+      threads: 2
+      sslmode: disable
+    qa:
+      <<: *local
+      dbname: layer_qa

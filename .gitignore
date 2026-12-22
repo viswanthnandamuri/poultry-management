@@ -1,0 +1,10 @@
+.venv/
+.dev/
+.local/
+__pycache__/
+*.pyc
+.env*
+analytics/target/
+analytics/logs/
+analytics/dbt_packages/
+analytics/.user.yml

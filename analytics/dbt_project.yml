@@ -1,0 +1,9 @@
+name: layer_farm
+version: '1.0'
+profile: layer_farm
+models:
+  layer_farm:
+    +materialized: view
+    +post-hook:
+      - "alter view {{ this }} set (security_invoker = true)"
+      - "grant select on {{ this }} to farm_writer"

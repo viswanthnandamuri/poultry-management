@@ -1,0 +1,25 @@
+-- Aggregate independently BEFORE joining grades, invoices and the daily cost.
+with production as (
+    select org_id, farm_id, day, sum(eggs) as all_eggs,
+           sum(eggs) filter (where commercial) as commercial_eggs
+    from {{ ref('fct_layer') }} group by org_id, farm_id, day
+), stock as (
+    select org_id, farm_id, day, sum(closing_eggs) filter (where grade='regular') as ending_regular_eggs,
+           sum(closing_paise) / 100 as ending_egg_value_inr
+    from {{ ref('fct_stock') }} group by org_id, farm_id, day
+), sales as (
+    select org_id, farm_id, day, sum(invoice_inr) as sales_inr,
+           sum(cost_of_eggs_sold_inr) as cost_of_eggs_sold_inr
+    from {{ ref('fct_invoice') }} group by org_id, farm_id, day
+)
+select org_id, farm_id, day, all_eggs, commercial_eggs,
+       source_id as cost_source, cost_paise / 100.0 as production_cost_inr,
+       round(cost_paise / (100.0 * nullif(commercial_eggs,0)),6) as cost_per_commercial_egg_inr,
+       round(cost_paise / (100.0 * nullif(all_eggs,0)),6) as cost_per_collected_egg_inr,
+       case when all_eggs = 0 then 'No collections' when commercial_eggs = 0 then 'No eligible eggs' end as undefined_reason,
+       ending_regular_eggs, ending_egg_value_inr,
+       coalesce(sales_inr,0) as sales_inr, coalesce(cost_of_eggs_sold_inr,0) as cost_of_eggs_sold_inr,
+       coalesce(sales_inr,0) - coalesce(cost_of_eggs_sold_inr,0) as gross_profit_inr
+from production join {{ source('ops','cost_pool') }} using (org_id, farm_id, day)
+join stock using (org_id, farm_id, day)
+left join sales using (org_id, farm_id, day)

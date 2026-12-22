@@ -1,0 +1,532 @@
+{
+  "name": "Layer farm | pickup, inventory and cost reconciliation",
+  "version": 1,
+  "synthetic_only": true,
+  "scope": [
+    "Two bounded test cases. A tests a rearing transfer. B starts from an explicit later opening position, covers two production days and follows only those invoices through collection.",
+    "All dates, prices, quantities, costs, feed inputs, loss, timing, allocations and shed roles are invented for testing. No historical, veterinary, feeding, statutory or capacity claims.",
+    "Dates are local to Asia/Kolkata. Amounts with suffix _inr are exact rupees. Use decimal arithmetic. Quantities are single eggs, birds, kg or metric tonnes (t).",
+    "Only inputs may enter operational tables. Keep expected results separate from the calculation path. Reset cases independently. Replaying the same source IDs must leave balances unchanged."
+  ],
+  "organization": "ORG-DEMO",
+  "farm": "NTR-DEMO",
+  "timezone": "Asia/Kolkata",
+  "currency": "INR",
+  "case_a_transfer": {
+    "inputs": {
+      "opening_birds": 0,
+      "flock": "F-001",
+      "shed_ids": [
+        "S1",
+        "S2",
+        "S3",
+        "S4"
+      ],
+      "arrival": {
+        "id": "A-IN",
+        "shed": "S1",
+        "birds": 20000,
+        "age_days_estimate": 2
+      },
+      "pre_transfer_deaths": {
+        "id": "A-LOSS",
+        "shed": "S1",
+        "birds": 200,
+        "basis": "Total over the rearing phase, with no implied daily distribution"
+      },
+      "pre_lay_cost_pool_inr": 3960000,
+      "movement": {
+        "id": "A-MOVE",
+        "from": "S1",
+        "to": [
+          {
+            "shed": "S2",
+            "birds": 9900
+          },
+          {
+            "shed": "S3",
+            "birds": 9900
+          }
+        ]
+      },
+      "policy": "Keep one flock. Allocate its accumulated cost across destinations by surviving birds. Treat the move as internal. S4 stays vacant."
+    },
+    "expected": {
+      "closing_birds": {
+        "S1": 0,
+        "S2": 9900,
+        "S3": 9900,
+        "S4": 0
+      },
+      "farm_birds": 19800,
+      "flock_count": 1,
+      "cost_by_shed_inr": {
+        "S1": 0,
+        "S2": 1980000,
+        "S3": 1980000,
+        "S4": 0
+      },
+      "move_revenue_inr": 0,
+      "move_expense_inr": 0
+    }
+  },
+  "case_b_production_sales_settlement": {
+    "inputs": {
+      "opening": {
+        "birds_by_shed": {
+          "S2": 9900,
+          "S3": 9900
+        },
+        "flock": "F-001",
+        "flock_cost_original_inr": 3960000,
+        "flock_cost_already_released_inr": 330000,
+        "eggs": 0,
+        "feed_and_ingredients_kg": 0,
+        "buyer_receivable_inr": 0
+      },
+      "parameters": {
+        "market": "Vijayawada",
+        "quote_source": "SYNTHETIC_NECC_FORMAT",
+        "quote_basis_eggs": 100,
+        "agreement": {
+          "id": "DEMO-TERMS",
+          "buyer": "W1",
+          "effective_from": "2027-07-01",
+          "discount_paise_per_egg": 10,
+          "credit_calendar_days": 7,
+          "status": "Fixture assumptions only"
+        },
+        "walk_in_price": "Full reference rate on pickup date",
+        "feed_valuation": "Moving weighted average per item, before issues",
+        "grade_treatment": {
+          "regular": "commercial",
+          "large": "commercial",
+          "small": "giveaway only",
+          "broken": "reject immediately",
+          "double_yolk": "none in this example"
+        },
+        "egg_valuation": "One farm-wide production cost per eligible egg each day. Regular and large count in the denominator. Carry cost layers by grade and production date. Issue FIFO within grade. Pool across sheds. No additional expense for rejected or gifted output already absorbed.",
+        "shared_cost_driver": "Live bird-days for S2 and S3, equal here",
+        "pre_lay_release_days": 360,
+        "tray_size_eggs": 30,
+        "convention": "Production inputs precede the two collections each day. Grade once, then process all sales, gifts and rejects after the second collection. All referenced locations and quantities are simulated."
+      },
+      "reference_rates_inr_per_100": {
+        "2027-07-01": 600,
+        "2027-07-02": 620,
+        "2027-07-04": 580,
+        "2027-07-08": 640
+      },
+      "feed_receipts_before_mill_run": [
+        {
+          "id": "R1",
+          "item": "raw-A",
+          "quantity": 2,
+          "unit": "t",
+          "landed_inr_per_kg": 20
+        },
+        {
+          "id": "R2",
+          "item": "raw-A",
+          "quantity": 2000,
+          "unit": "kg",
+          "landed_inr_per_kg": 24
+        },
+        {
+          "id": "R3",
+          "item": "raw-B",
+          "quantity": 1500,
+          "unit": "kg",
+          "landed_inr_per_kg": 32
+        },
+        {
+          "id": "R4",
+          "item": "ready",
+          "quantity": 2500,
+          "unit": "kg",
+          "landed_inr_per_kg": 32
+        }
+      ],
+      "mill_run": {
+        "id": "M1",
+        "day": "2027-07-01",
+        "formula_version": "TEST-v1",
+        "inputs_kg": {
+          "raw-A": 1800,
+          "raw-B": 1200
+        },
+        "conversion_inr": 4320,
+        "output_item": "milled",
+        "output_kg": 2940,
+        "recorded_loss_kg": 60,
+        "cost_of_loss": "Absorb the test loss into usable output"
+      },
+      "feed_issues": [
+        {
+          "id": "ISS-1-S2",
+          "day": "2027-07-01",
+          "shed": "S2",
+          "flock": "F-001",
+          "kg": {
+            "ready": 500,
+            "milled": 500
+          }
+        },
+        {
+          "id": "ISS-1-S3",
+          "day": "2027-07-01",
+          "shed": "S3",
+          "flock": "F-001",
+          "kg": {
+            "ready": 500,
+            "milled": 500
+          }
+        },
+        {
+          "id": "ISS-2-S2",
+          "day": "2027-07-02",
+          "shed": "S2",
+          "flock": "F-001",
+          "kg": {
+            "ready": 500,
+            "milled": 500
+          }
+        },
+        {
+          "id": "ISS-2-S3",
+          "day": "2027-07-02",
+          "shed": "S3",
+          "flock": "F-001",
+          "kg": {
+            "ready": 500,
+            "milled": 500
+          }
+        }
+      ],
+      "production_expenses": {
+        "monthly_service_period": [
+          "2027-07-01",
+          "2027-07-31"
+        ],
+        "allocate_by_calendar_day_inr": {
+          "family_rent": 62000,
+          "base_payroll": 155000,
+          "electricity_excluding_mill": 49600
+        },
+        "direct_costs_by_day_inr": {
+          "2027-07-01": {
+            "supplies": 1000
+          },
+          "2027-07-02": {
+            "supplies": 1000,
+            "extra_labour": 2560
+          }
+        },
+        "boundary": "Allocate only the two tested production days. No mill costs are present in these expense lines. Payment dates for purchases and expenses are outside this test."
+      },
+      "egg_collections": [
+        {
+          "id": "COL-1-S2-1",
+          "day": "2027-07-01",
+          "time": "11:00",
+          "shed": "S2",
+          "flock": "F-001",
+          "counts": {
+            "regular": 4500,
+            "large": 30,
+            "small": 15,
+            "broken": 5,
+            "double_yolk": 0
+          }
+        },
+        {
+          "id": "COL-1-S2-2",
+          "day": "2027-07-01",
+          "time": "17:00",
+          "shed": "S2",
+          "flock": "F-001",
+          "counts": {
+            "regular": 3500,
+            "large": 30,
+            "small": 15,
+            "broken": 5,
+            "double_yolk": 0
+          }
+        },
+        {
+          "id": "COL-1-S3-1",
+          "day": "2027-07-01",
+          "time": "11:00",
+          "shed": "S3",
+          "flock": "F-001",
+          "counts": {
+            "regular": 4600,
+            "large": 30,
+            "small": 15,
+            "broken": 5,
+            "double_yolk": 0
+          }
+        },
+        {
+          "id": "COL-1-S3-2",
+          "day": "2027-07-01",
+          "time": "17:00",
+          "shed": "S3",
+          "flock": "F-001",
+          "counts": {
+            "regular": 3400,
+            "large": 30,
+            "small": 15,
+            "broken": 5,
+            "double_yolk": 0
+          }
+        },
+        {
+          "id": "COL-2-S2-1",
+          "day": "2027-07-02",
+          "time": "11:00",
+          "shed": "S2",
+          "flock": "F-001",
+          "counts": {
+            "regular": 4200,
+            "large": 30,
+            "small": 15,
+            "broken": 5,
+            "double_yolk": 0
+          }
+        },
+        {
+          "id": "COL-2-S2-2",
+          "day": "2027-07-02",
+          "time": "17:00",
+          "shed": "S2",
+          "flock": "F-001",
+          "counts": {
+            "regular": 3300,
+            "large": 30,
+            "small": 15,
+            "broken": 5,
+            "double_yolk": 0
+          }
+        },
+        {
+          "id": "COL-2-S3-1",
+          "day": "2027-07-02",
+          "time": "11:00",
+          "shed": "S3",
+          "flock": "F-001",
+          "counts": {
+            "regular": 4300,
+            "large": 30,
+            "small": 15,
+            "broken": 5,
+            "double_yolk": 0
+          }
+        },
+        {
+          "id": "COL-2-S3-2",
+          "day": "2027-07-02",
+          "time": "17:00",
+          "shed": "S3",
+          "flock": "F-001",
+          "counts": {
+            "regular": 3200,
+            "large": 30,
+            "small": 15,
+            "broken": 5,
+            "double_yolk": 0
+          }
+        }
+      ],
+      "stock_dispositions": [
+        {
+          "id": "OUT-1-worker_gift",
+          "day": "2027-07-01",
+          "reason": "worker_gift",
+          "grade": "small",
+          "eggs": 40
+        },
+        {
+          "id": "OUT-1-family_gift",
+          "day": "2027-07-01",
+          "reason": "family_gift",
+          "grade": "small",
+          "eggs": 20
+        },
+        {
+          "id": "OUT-1-reject",
+          "day": "2027-07-01",
+          "reason": "reject",
+          "grade": "broken",
+          "eggs": 20
+        },
+        {
+          "id": "OUT-2-worker_gift",
+          "day": "2027-07-02",
+          "reason": "worker_gift",
+          "grade": "small",
+          "eggs": 40
+        },
+        {
+          "id": "OUT-2-family_gift",
+          "day": "2027-07-02",
+          "reason": "family_gift",
+          "grade": "small",
+          "eggs": 20
+        },
+        {
+          "id": "OUT-2-reject",
+          "day": "2027-07-02",
+          "reason": "reject",
+          "grade": "broken",
+          "eggs": 20
+        }
+      ],
+      "sales": [
+        {
+          "invoice_id": "C1",
+          "pickup_day": "2027-07-01",
+          "customer": "walk_in",
+          "grade": "large",
+          "trays": 4,
+          "discount_paise_per_egg": 0
+        },
+        {
+          "invoice_id": "W1-1",
+          "pickup_day": "2027-07-01",
+          "customer": "W1",
+          "grade": "regular",
+          "eggs": 12000,
+          "agreement_id": "DEMO-TERMS"
+        },
+        {
+          "invoice_id": "C2",
+          "pickup_day": "2027-07-02",
+          "customer": "walk_in",
+          "grade": "large",
+          "trays": 4,
+          "discount_paise_per_egg": 0
+        },
+        {
+          "invoice_id": "W1-2",
+          "pickup_day": "2027-07-02",
+          "customer": "W1",
+          "grade": "regular",
+          "eggs": 19000,
+          "agreement_id": "DEMO-TERMS"
+        }
+      ],
+      "receipts": [
+        {
+          "id": "PAY-C1",
+          "day": "2027-07-01",
+          "method": "cash",
+          "amount_inr": 720,
+          "allocations_inr": {
+            "C1": 720
+          }
+        },
+        {
+          "id": "PAY-C2",
+          "day": "2027-07-02",
+          "method": "cash",
+          "amount_inr": 744,
+          "allocations_inr": {
+            "C2": 744
+          }
+        },
+        {
+          "id": "PAY-W1",
+          "day": "2027-07-04",
+          "method": "bank",
+          "amount_inr": 100000,
+          "allocations_inr": {
+            "W1-1": 70800,
+            "W1-2": 29200
+          }
+        },
+        {
+          "id": "PAY-W2",
+          "day": "2027-07-08",
+          "method": "bank",
+          "amount_inr": 86700,
+          "allocations_inr": {
+            "W1-2": 86700
+          }
+        }
+      ]
+    },
+    "expected": {
+      "feed": {
+        "raw_A_average_inr_per_kg": 22,
+        "mill_output_value_inr": 82320,
+        "mill_output_inr_per_kg": 28,
+        "two_day_issue_cost_inr": 120000,
+        "ending_kg": {
+          "raw-A": 2200,
+          "raw-B": 300,
+          "ready": 500,
+          "milled": 940
+        },
+        "ending_value_inr": 100320
+      },
+      "production_by_day": {
+        "2027-07-01": {
+          "all_eggs": 16200,
+          "commercial_eggs": 16120,
+          "production_cost_inr": 80600,
+          "cost_per_commercial_egg_inr": "5.00",
+          "ending_regular_eggs": 4000,
+          "ending_egg_value_inr": 20000,
+          "sales_inr": 71520,
+          "cost_of_eggs_sold_inr": 60600,
+          "gross_profit_inr": 10920
+        },
+        "2027-07-02": {
+          "all_eggs": 15200,
+          "commercial_eggs": 15120,
+          "production_cost_inr": 83160,
+          "cost_per_commercial_egg_inr": "5.50",
+          "ending_regular_eggs": 0,
+          "ending_egg_value_inr": 0,
+          "sales_inr": 116644,
+          "cost_of_eggs_sold_inr": 103160,
+          "gross_profit_inr": 13484
+        }
+      },
+      "wholesale_invoices": {
+        "W1-1": {
+          "price_paise_per_egg": 590,
+          "invoice_inr": 70800,
+          "due_day": "2027-07-08"
+        },
+        "W1-2": {
+          "price_paise_per_egg": 610,
+          "invoice_inr": 115900,
+          "due_day": "2027-07-09",
+          "prior_day_eggs": 4000,
+          "prior_day_cost_inr": 20000,
+          "prior_day_sales_inr": 24400
+        }
+      },
+      "buyer_outstanding_at_close_inr": {
+        "2027-07-01": 70800,
+        "2027-07-02": 186700,
+        "2027-07-04": 86700,
+        "2027-07-08": 0
+      },
+      "period": {
+        "all_eggs": 31400,
+        "commercial_eggs": 31240,
+        "production_cost_inr": 163760,
+        "cost_per_commercial_egg_inr_6dp": "5.241997",
+        "cost_per_collected_egg_inr_6dp": "5.215287",
+        "flock_pool_remaining_inr": 3608000,
+        "sales_inr": 188164,
+        "gross_profit_inr": 24404,
+        "cash_sales_collected_inr": 1464,
+        "bank_collections_inr": 186700
+      }
+    }
+  }
+}

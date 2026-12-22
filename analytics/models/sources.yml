@@ -1,0 +1,15 @@
+version: 2
+sources:
+  - name: ops
+    schema: ops
+    tables:
+      - name: farm
+      - name: grade
+      - name: stock_run
+      - name: cost_pool
+      - name: dispatch
+      - name: invoice
+      - name: receipt
+      - name: allocation
+      - name: quote
+      - name: agreement
