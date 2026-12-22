@@ -13,3 +13,16 @@ sources:
       - name: allocation
       - name: quote
       - name: agreement
+      - name: shed
+      - name: flock
+      - name: bird_event
+      - name: bird_line
+      - name: bird_position
+      - name: bird_count
+      - name: feed_purchase
+      - name: feed_move
+      - name: feed_count
+      - name: mill_batch
+      - name: expense
+      - name: expense_split
+      - name: flock_release

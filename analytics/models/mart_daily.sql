@@ -13,13 +13,19 @@ with production as (
     from {{ ref('fct_invoice') }} group by org_id, farm_id, day
 )
 select org_id, farm_id, day, all_eggs, commercial_eggs,
-       source_id as cost_source, cost_paise / 100.0 as production_cost_inr,
+       source_id as cost_source, feed_paise / 100.0 as feed_cost_inr,
+       original_expense_paise / 100.0 as original_expense_inr,
+       estimated_paise / 100.0 as original_estimate_inr,
+       adjustment_paise / 100.0 as adjustment_inr, operating_paise / 100.0 as operating_cost_inr,
+       released_paise / 100.0 as release_inr, original_paise / 100.0 as original_close_inr,
+       cost_paise / 100.0 as production_cost_inr,
+       case when commercial_eggs = 0 then cost_paise / 100.0 else 0 end as unassigned_cost_inr,
        round(cost_paise / (100.0 * nullif(commercial_eggs,0)),6) as cost_per_commercial_egg_inr,
        round(cost_paise / (100.0 * nullif(all_eggs,0)),6) as cost_per_collected_egg_inr,
        case when all_eggs = 0 then 'No collections' when commercial_eggs = 0 then 'No eligible eggs' end as undefined_reason,
        ending_regular_eggs, ending_egg_value_inr,
        coalesce(sales_inr,0) as sales_inr, coalesce(cost_of_eggs_sold_inr,0) as cost_of_eggs_sold_inr,
        coalesce(sales_inr,0) - coalesce(cost_of_eggs_sold_inr,0) as gross_profit_inr
-from production join {{ source('ops','cost_pool') }} using (org_id, farm_id, day)
+from production join {{ ref('fct_cost_pool') }} using (org_id, farm_id, day)
 join stock using (org_id, farm_id, day)
 left join sales using (org_id, farm_id, day)

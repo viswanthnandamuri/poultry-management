@@ -1,44 +1,31 @@
-"""Bounded, append-only Case B adapter. All monetary postings are integer paise."""
+"""Bounded, append-only synthetic adapter. All monetary postings are integer paise."""
 import json
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from zoneinfo import ZoneInfo
 
 from psycopg import sql
 
+from .birds import transfer
+from .costs import production
 from .local import DATABASES, ROOT
+from .units import paise, whole
 
+TRANSFER = "case_a_transfer"
 CASE = "case_b_production_sales_settlement"
 DATA = ROOT / "Layer_Farm_Test_Cases.json"
 ZONE = ZoneInfo("Asia/Kolkata")
 SLOTS = {"11:00", "17:00"}
 
 
-def fixture_inputs():
+def fixture_inputs(name=CASE):
     fixture = json.loads(DATA.read_text(), parse_float=Decimal)
     if fixture["synthetic_only"] is not True or fixture["version"] != 1:
         raise ValueError("Only synthetic fixture v1 supported")
     if (fixture["timezone"], fixture["currency"]) != ("Asia/Kolkata", "INR"):
         raise ValueError("Unexpected business timezone or currency")
-    return fixture["organization"], fixture["farm"], fixture[CASE]["inputs"]
-
-
-def inputs():
-    costs = json.loads((ROOT / "fixtures/interim_costs.json").read_text(), parse_float=Decimal)
-    return fixture_inputs()[2], costs
-
-
-def whole(value, minimum=1):
-    if type(value) is not int or value < minimum:
-        raise ValueError(f"Expected a whole number of at least {minimum}")
-    return value
-
-
-def paise(rupees):
-    value = Decimal(str(rupees)) * 100
-    if not value.is_finite() or value != int(value):
-        raise ValueError("Posted amount must be exact to the paise")
-    return int(value)
+    return fixture["organization"], fixture["farm"], fixture[name]["inputs"]
 
 
 def stamp(day, clock):
@@ -145,18 +132,30 @@ class Ledger:
         """, self.scope).fetchone():
             raise ValueError("Unbalanced, mixed buyer or premature allocation")
 
-    def load(self, case, costs):
+    @contextmanager
+    def batch(self):
         if self.db.info.dbname not in DATABASES.values():
             raise ValueError("Synthetic data restricted to local DEV/QA")
-        opening, p = case["opening"], case["parameters"]
-        if opening["eggs"] or opening["buyer_receivable_inr"]:
-            raise ValueError("This example requires empty egg and receivable openings")
-        days = costs["production_cost_inr"].keys()
-        if not days or any(s["pickup_day"] not in days for s in case["sales"]):
-            raise ValueError("Case B requires a production cost for each pickup day")
         with self.db.transaction():
             self.db.execute("select pg_advisory_xact_lock(hashtext(%s), hashtext(%s))", self.scope)
             self.post("farm", [], store_id="POOLED", timezone=ZONE.key, currency="INR")
+            yield
+
+    def load_transfer(self, case):
+        with self.batch():
+            transfer(self, case)
+
+    def load(self, case):
+        opening, p = case["opening"], case["parameters"]
+        if opening["eggs"] or opening["buyer_receivable_inr"]:
+            raise ValueError("This example requires empty egg and receivable openings")
+        days = sorted({c["day"] for c in case["egg_collections"]} |
+                      {i["day"] for i in case["feed_issues"]} |
+                      set(case["production_expenses"]["direct_costs_by_day_inr"]))
+        if not days or any(s["pickup_day"] not in days for s in case["sales"]):
+            raise ValueError("Case B requires a production cost for each pickup day")
+        with self.batch():
+            production(self, case, days)
             for grade, treatment in p["grade_treatment"].items():
                 self.post("grade", ["grade"], grade=grade, commercial=treatment == "commercial",
                           treatment=treatment)
@@ -187,8 +186,6 @@ class Ledger:
                               grade=grade, eggs=whole(eggs, 0))
             if required != seen:
                 raise ValueError("Missing or unexpected collection session")
-            for day, amount in costs["production_cost_inr"].items():
-                self.post("cost_pool", ["day"], day=day, source_id=costs["source"], cost_paise=paise(amount))
             for out in case["stock_dispositions"]:
                 treatment = "reject immediately" if out["reason"] == "reject" else "giveaway only"
                 if out["day"] not in days or p["grade_treatment"][out["grade"]] != treatment:
@@ -206,6 +203,7 @@ class Ledger:
             self.validate()
 
 
-def demo(db):
-    org, farm, _ = fixture_inputs()
-    return Ledger(db, org, farm)
+def demo(db, name=CASE):
+    org, farm, _ = fixture_inputs(name)
+    # Separate farm keys isolate the independent histories even with identical flock IDs.
+    return Ledger(db, org, farm + ":A" if name == TRANSFER else farm)

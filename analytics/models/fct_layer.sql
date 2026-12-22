@@ -18,4 +18,4 @@ select n.*, case when commercial then cost_paise else 0 end as basis_paise,
     case when commercial and eligible > 0 then
         round(cost_paise * (prior + eggs) / eligible) - round(cost_paise * prior / eligible)
     else 0 end as layer_paise
-from numbered n join {{ source('ops','cost_pool') }} using (org_id, farm_id, day)
+from numbered n join {{ ref('fct_cost_pool') }} using (org_id, farm_id, day)
