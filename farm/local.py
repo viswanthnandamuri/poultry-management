@@ -66,7 +66,8 @@ def sandbox(target):
 def build(target, dsn):
     env = dict(os.environ, DBT_SEND_ANONYMOUS_USAGE_STATS="false",
                DBT_ENV_SECRET_FARM_PASSWORD=dsn["password"], FARM_SOCKET=dsn["host"],
-               DBT_USE_COLORS="false")
+               DBT_USE_COLORS="false", DBT_TARGET_PATH=dsn["host"] + "/target",
+               DBT_LOG_PATH=dsn["host"] + "/logs")
     subprocess.run([Path(sys.executable).with_name("dbt"), "build", "--profiles-dir", ".",
                     "--target", target, "--no-version-check"], env=env,
                    cwd=ROOT / "analytics", check=True)

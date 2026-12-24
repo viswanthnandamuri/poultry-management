@@ -26,3 +26,5 @@ sources:
       - name: expense
       - name: expense_split
       - name: flock_release
+      - name: cycle_day
+      - name: egg_count

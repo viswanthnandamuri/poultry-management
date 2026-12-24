@@ -35,3 +35,27 @@ No production login, connection target or deployment exists. The local database 
 | Regular and large qualify. Small eggs are gifted. Broken eggs are rejected once. Double-yolk count is zero. | Decide how size, condition and yolk overlap. Counting a large double-yolk egg twice inflates output and lowers apparent unit cost. |
 | Vijayawada quote per 100. W1 regular deduction 10 paise, seven calendar days. Walk-ins pay full rate. Thirty eggs per tray. | Confirm source, fallback, buyer terms, eligible grades and tray size. Ten paise across 31,000 wholesale eggs changes revenue by ₹3,100. |
 | Daily close and a bounded two-day production period. | Confirm reporting week, rearing policy, treatment of zero-output costs, budget scope and recovery objectives. |
+
+## 2026-12-23 · Milestones 2 and 3
+
+### ADR 005 · Independent cases and calculated costs · Accepted for development
+
+Supersede the temporary input in ADR 003. Scope Case A under a separate synthetic farm key ending in `:A`. Use event steps for its undated mortality and placement intervals. Case B starts at its own explicit opening. The cycle uses a third, isolated history. None of these histories may be summed as business transactions.
+
+Value feed at issue using the current item and store balance. Include measured mill loss and conversion cost in usable output. Split overhead by service days, then by live birds. Preserve source expense and first close. For an actual bill against an estimate, allocate the difference between rounded actual and original amounts. A unique reference prevents applying it twice. Keep zero-output costs visible in an unassigned bucket until management approves treatment.
+
+### ADR 006 · Full-cycle scenario · Synthetic assumptions only
+
+Generate a dated single-flock history from an explicit seed, age curves, configurable shed mapping and allocation weights. Use an aggregate mill input to exercise mass and value without specifying a formulation. The default transfer happens after the final rearing issues and before first lay. Daily mortality precedes feed issues and collection. Charge the rearing pool across configured laying days with a cumulative rounding rule, with zero remaining balance at modeled exit. The productive period, yields, costs and losses require owner review before operational use.
+
+During this scenario all large eggs sell locally and all regular eggs go to the wholesale buyer. Small and double-yolk eggs are gifts, and broken eggs are rejected once. The destination for double-yolk eggs remains unconfirmed. Keep any later shortage as an accountable inventory loss at FIFO cost. It does not reduce the number originally collected or change the invoice.
+
+### ADR 007 · Scope of financial close · Accepted for development
+
+Keep egg gross profit separate from spent-hen income, egg storage loss and feed count variance. Only egg receipts settle egg receivables. Continue the calendar until the last payment instead of forcing cash to arrive at exit. Feed on hand remains an asset pending a later issue, return or documented disposal. No payment terms for hens, suppliers, payroll or capital are inferred. Overall profitability and funding requirements remain open.
+
+### ADR 008 · Reproducibility and query execution · Accepted for development
+
+Use the same PostgreSQL ledger and dbt views for the full cycle and both supplied cases. Refresh planner statistics on each disposable database and materialize expensive shared inputs inside FIFO queries. This prevents repeated execution of window calculations on larger histories. Export sorted rows without audit clocks, retain clocks in the ledger, and use fixed ZIP timestamps. DEV and QA artifacts can then be compared directly.
+
+**Observed exception for seed 20271223.** The ready-feed transition left 197 kg on hand. Preserve the quantity and ₹6,697.49 book value for investigation. Evaluate a smaller final order and an explicit stock disposition in the next analysis. Do not silently expense or consume the balance.

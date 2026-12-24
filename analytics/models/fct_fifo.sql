@@ -1,12 +1,17 @@
 -- Intersect cumulative issue and receipt intervals [start, end) within grade.
 -- Difference two rounded cumulative values to leave every last paise accounted for.
-with slices as (
+-- Evaluate the expensive layer and movement windows only once per query.
+with issues as materialized (
+    select * from {{ ref('stg_movement') }} where delta < 0
+), layers as materialized (
+    select * from {{ ref('fct_layer') }} where eggs > 0
+), slices as (
     select org_id, farm_id, store_id, grade, m.kind, m.source_id, m.day, l.day as laid_day,
            l.basis_paise, l.eligible, l.prior,
            greatest(0, m.issued_to_date + m.delta - l.start_egg) as lo,
            least(l.eggs, m.issued_to_date - l.start_egg) as hi
-    from {{ ref('stg_movement') }} m
-    join {{ ref('fct_layer') }} l using (org_id, farm_id, store_id, grade)
+    from issues m
+    join layers l using (org_id, farm_id, store_id, grade)
     where m.delta < 0 and l.day <= m.day
       and l.start_egg < m.issued_to_date
       and l.start_egg + l.eggs > m.issued_to_date + m.delta

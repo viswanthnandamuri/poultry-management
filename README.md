@@ -1,8 +1,24 @@
 # poultry-management
 
-Layer farm in NTR district, Andhra Pradesh. Milestone 1 reconstructs synthetic egg collections, pooled stock, pickup invoices and settlement for July 1–8, 2027. Daily costs are temporary test inputs. The example is a management reconciliation only.
+Layer farm in NTR district, Andhra Pradesh. Run two independent acceptance examples or a full synthetic cycle from chick arrival through final egg payment. Daily costs come from feed movements, expenses and rearing release. These are management reconciliations for development.
 
 **Resuming from a phone?** Start at [PROGRESS.md](PROGRESS.md). See the [operating rules and diagram](docs/BUSINESS_RULES.md), [decisions](DECISIONS.md) and [verified numbers](docs/TEST_RESULTS.md).
+
+## Generate a complete synthetic cycle
+
+```sh
+./run cycle
+```
+
+The default [scenario](fixtures/cycle.json) creates 500 business dates. Open `output/cycle-20271223/daily.csv` or use the complete `output/cycle-20271223.zip`. See the [cycle guide](docs/CYCLE.md) for individual ledgers, assumptions and a worked intraday pickup. Each run replaces the generated files for that seed and environment. The inputs and generator are versioned. Local exports are ignored by Git.
+
+```sh
+./run cycle --seed 42
+./run cycle --target qa
+.dev/bin/python tests/verify_export.py
+```
+
+Use the same seed in both environments for comparison. The verifier defaults to the configured seed and accepts an optional integer seed argument. It checks the two ZIP files byte for byte and independently recomputes daily balances from the exported CSVs.
 
 ## Run locally
 
@@ -39,7 +55,7 @@ export UV_CACHE_DIR="$PWD/.local/cache" UV_PYTHON_INSTALL_DIR="$PWD/.local/pytho
 ## How a run works
 
 1. [Local runner](farm/local.py) starts an empty private PostgreSQL cluster with TCP disabled, creates `layer_dev` or `layer_qa` and applies [SQL migrations](migrations). The cluster administrator is separate from the tenant login.
-2. [Case B adapter](farm/load.py) reads fixture metadata and Case B inputs from [the synthetic dataset](Layer_Farm_Test_Cases.json) plus [temporary costs](fixtures/interim_costs.json). It validates and posts one transaction. Only [the tests](tests/test_ledger.py) use expected results.
+2. [Acceptance loader](farm/load.py) reads the metadata and separate Case A and B inputs in [the synthetic dataset](Layer_Farm_Test_Cases.json). Only [the tests](tests/test_ledger.py) use expected results. The cycle command uses its [own generator](farm/cycle.py) and [posting adapter](farm/cycle_load.py). Each history posts atomically.
 3. [dbt](analytics/models) builds views and checks [stock, costs, prices and allocations](analytics/tests). The example prints the daily close, invoice detail, balances and totals. Tests compare the same views with the fixture and run negative scenarios.
 4. The database stops and its temporary files are removed. Code, source fixtures, decisions and test evidence persist in Git. A rerun rebuilds everything. Generated dbt files and local environments are ignored.
 

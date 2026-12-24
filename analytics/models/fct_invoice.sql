@@ -1,4 +1,4 @@
-with cost as (
+with cost as materialized (
     select org_id, farm_id, source_id as invoice_id,
            sum(assigned_paise) as sold_paise,
            sum(case when laid_day < day then eggs else 0 end) as prior_day_eggs,

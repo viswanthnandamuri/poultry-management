@@ -1,9 +1,9 @@
 -- Aggregate actual issues and allocated expense lines independently.
-with feed as (
+with feed as materialized (
     select org_id, farm_id, day, shed, flock, -sum(kg) as feed_kg, -sum(value_paise) as feed_paise
     from {{ source('ops','feed_move') }} where kind='issue'
     group by org_id, farm_id, day, shed, flock
-), expenses as (
+), expenses as materialized (
     select org_id, farm_id, day, shed, flock,
            sum(s.amount_paise) filter (where e.kind <> 'adjustment') as original_expense,
            sum(s.amount_paise) filter (where e.kind = 'adjustment') as adjustment,

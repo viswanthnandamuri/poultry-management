@@ -2,7 +2,7 @@
 with totals as (
     select org_id, farm_id, sum(all_eggs) as all_eggs, sum(commercial_eggs) as commercial_eggs,
            sum(feed_cost_inr) as feed_cost_inr, sum(operating_cost_inr) as operating_cost_inr,
-           sum(release_inr) as release_inr, sum(unassigned_cost_inr) as unassigned_cost_inr,
+           sum(stock_loss_inr) as stock_loss_inr, sum(release_inr) as release_inr, sum(unassigned_cost_inr) as unassigned_cost_inr,
            sum(production_cost_inr) as production_cost_inr, sum(sales_inr) as sales_inr,
            sum(cost_of_eggs_sold_inr) as cost_of_eggs_sold_inr, sum(gross_profit_inr) as gross_profit_inr
     from {{ ref('mart_daily') }} group by org_id, farm_id

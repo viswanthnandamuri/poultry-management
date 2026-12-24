@@ -50,7 +50,8 @@ class Stock:
                          quantity=qty, unit=unit, landed_inr_per_kg=rate)
         kg = qty * (1000 if unit == "t" else 1)
         # Receipts precede the mill batch. The fixture supplies no exact receipt date.
-        self.move(source, item, "receipt", kg, rounded(kg * rate * 100), purchase_id=source)
+        self.move(source, item, "receipt", kg, rounded(kg * rate * 100),
+                  day=receipt.get("day"), purchase_id=source)
 
     def mill(self, batch):
         source, day = batch["id"], batch["day"]

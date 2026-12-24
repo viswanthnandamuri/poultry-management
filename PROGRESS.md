@@ -1,19 +1,26 @@
 # Resume here
 
-**2026-12-21 · Milestone 1 complete locally.** The original repository held a one-line README and the two supplied files. There was no implementation. The [master brief](Poultry_Farm_Initialization.md) and [synthetic dataset](Layer_Farm_Test_Cases.json) are preserved.
+**2026-12-23 · Phase 3 complete locally.** Independent Case A and Case B match all 62 supplied expectations. The seeded cycle reconciles 500 days across DEV and QA. [Test evidence](docs/TEST_RESULTS.md) · [Cycle guide](docs/CYCLE.md) · [Decisions](DECISIONS.md) · [Business rules](docs/BUSINESS_RULES.md)
 
-## Next session
+## From a phone
 
-> Resume from AGENTS.md and PROGRESS.md. Start milestone 2 with independent Case A. Reconcile chick intake, mortality and the S1 to S2/S3 transfer in birds and accumulated cost. Then derive Case B's daily costs without using expected fields. Keep the first milestone green.
+> Read AGENTS.md and PROGRESS.md. Start phase 4 with an independent report-to-ledger reconciliation for the default cycle. Show price, volume, feed, grade and payment timing effects. Keep UI and hosting deferred until the numbers and exceptions are reviewed.
 
-1. In this checkout run `./run test` for the baseline or `./run example` for the numbers. A fresh checkout needs the [README setup](README.md). Each run creates and removes its own local database.
-2. Add a new migration and tests for flock movement and placement. Test one flock, a single age group per occupied shed, zero movement revenue and balanced destination costs. Keep the supplied aggregate deaths undated within the rearing phase.
-3. Separately use Case B's explicit opening. Implement weighted-average receipts, mill mass and value, shed feed issues, shared costs and capped rearing release. Replace `fixtures/interim_costs.json`. Verify the nine feed fields, remaining flock pool, daily amounts, zero-output handling, corrections and late bills.
-4. Rerun the DEV and QA suites. Record new evidence and unresolved decisions. Full-cycle seeded generation follows these reconciliations.
+Use this checkout. Run `./run cycle` to recreate `output/cycle-20271223.zip` and the CSVs. The first file to inspect is `daily.csv`. Local outputs are reproducible and ignored by Git. A fresh checkout needs [setup](README.md). No live database, uploads, public services, frontend or paid infrastructure were added.
 
-## Last verified state
+## Verified commands
 
-- [First migration](migrations/001_egg_ledger.sql), [Python loader](farm/load.py), [dbt views](analytics/models) and [acceptance tests](tests/test_ledger.py) cover Case B's egg flows, pricing, invoicing and payments.
-- DEV and QA each passed 22 integration tests and 5 dbt checks. All 40 applicable fixture values matched. Gross profit was ₹24,404 using temporary costs. Buyer balance reached zero July 8. [Detailed evidence](docs/TEST_RESULTS.md)
-- [Business rules and ERD](docs/BUSINESS_RULES.md) · [Decisions and open questions](DECISIONS.md). No owner answer blocks the next synthetic step.
-- No frontend, paid resources, public services, external data upload or production deployment. Resume remotely through a session attached to this workspace. A separate remote clone will need authorized synchronization first.
+- `./run example` reconstructs the two supplied cases using calculated costs.
+- `./run test` and `./run test --target qa` each passed 35 Python tests and 11 dbt checks.
+- `./run cycle` and `./run cycle --target qa` each passed 11 dbt checks on a full independent cycle.
+- `.dev/bin/python tests/verify_export.py` compared the two ZIPs byte for byte and checked 500 dates, 720 invoices and five grades from the portable files.
+
+## Open business issues
+
+The synthetic buyer owed ₹6,32,555.64 at flock exit, cleared 13 days later. The feed purchasing rule leaves 197 kg of ready feed after the blend transition. Investigate earlier purchase cutoffs and residual stock handling before relying on inventory or margin forecasts. Owner confirmation remains open for shed limits, overlapping grades, price terms, tray size, rearing release policy, reporting week and operating cash flows.
+
+## History
+
+- 2026-12-21 · Milestone 1 initialized the PostgreSQL, Python and dbt pipeline for pooled eggs, FIFO costing, invoices and settlement. The two supplied source files were preserved.
+- 2026-12-23 · Milestone 2 completed the interrupted integration, replaced temporary costs, checked movements, feed, mill, allocation, corrections and release.
+- 2026-12-23 · Phase 3 added the [generator](farm/cycle.py), [posting adapter](farm/cycle_load.py), [scenario](fixtures/cycle.json), complete daily close and portable exports. The default seed is 20271223. The generated numbers are synthetic.

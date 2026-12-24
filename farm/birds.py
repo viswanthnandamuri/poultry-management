@@ -64,6 +64,7 @@ def count_birds(ledger, flock, count):
         select after_event, book from ops.bird_count
         where org_id=%s and farm_id=%s and source_id=%s
     """, (*ledger.scope, source)).fetchone()
+    after = prior["after_event"] if prior else None
     row = ledger.db.execute("""
         select e.step, e.source_id, coalesce(p.live_birds,0) as birds
         from ops.bird_event e left join ops.bird_position p
@@ -72,7 +73,7 @@ def count_birds(ledger, flock, count):
         where e.org_id=%s and e.farm_id=%s and e.flock=%s
           and (%s::text is null or e.source_id=%s)
         order by e.step desc limit 1
-    """, (shed, *ledger.scope, flock, *(2 * (prior and prior["after_event"],)))).fetchone()
+    """, (shed, *ledger.scope, flock, after, after)).fetchone()
     delta = observed - row["birds"]
     correction = None
     if delta and reason:
