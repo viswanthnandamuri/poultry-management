@@ -5,4 +5,8 @@ if [ ! -x .dev/bin/python ]; then
     echo "Install the local Python 3.12 environment first (README.md)." >&2
     exit 1
 fi
+if [ "${1:-}" = db ]; then
+    shift
+    exec .dev/bin/python -m farm.devdb "$@"
+fi
 exec .dev/bin/python -m farm "$@"

@@ -4,6 +4,12 @@ Layer farm in NTR district, Andhra Pradesh. Run two independent acceptance examp
 
 **Resuming from a phone?** Start at [PROGRESS.md](PROGRESS.md). See the [operating rules and diagram](docs/BUSINESS_RULES.md), [decisions](DECISIONS.md) and [verified numbers](docs/TEST_RESULTS.md).
 
+## Browse the persistent DEV database
+
+On the prepared Mac, double-click **Open Poultry DEV.command** in Finder. In DBeaver, open **Poultry Farm DEV → layer_dev → Schemas → report → Views → mart_cycle_daily → Data**. See [connection and restart instructions](docs/DBEAVER.md) and the [eight-query walkthrough](sql/01_follow_an_egg_sale.sql).
+
+The default cycle is already loaded in a persistent, loopback-only local server. Run `./run db start` after a reboot, `./run db check` to verify the data and `./run db build` for future migrations and dbt changes. On a fresh checkout, use the setup below and run `./run db setup` once. The simulation and test commands below continue to use separate temporary servers and leave DBeaver's records untouched.
+
 ## Generate a complete synthetic cycle
 
 ```sh
@@ -52,7 +58,7 @@ export UV_CACHE_DIR="$PWD/.local/cache" UV_PYTHON_INSTALL_DIR="$PWD/.local/pytho
 ./run test
 ```
 
-## How a run works
+## How a disposable example, test or cycle run works
 
 1. [Local runner](farm/local.py) starts an empty private PostgreSQL cluster with TCP disabled, creates `layer_dev` or `layer_qa` and applies [SQL migrations](migrations). The cluster administrator is separate from the tenant login.
 2. [Acceptance loader](farm/load.py) reads the metadata and separate Case A and B inputs in [the synthetic dataset](Layer_Farm_Test_Cases.json). Only [the tests](tests/test_ledger.py) use expected results. The cycle command uses its [own generator](farm/cycle.py) and [posting adapter](farm/cycle_load.py). Each history posts atomically.

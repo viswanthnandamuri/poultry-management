@@ -110,3 +110,11 @@ Amounts in INR. Each pair shows actual / expected. The expected numbers come fro
 - Rejected a one-egg oversell. At 14:00 on July 1, 9,100 was possible and 12,000 failed. An extra paise of production cost reconciled exactly.
 - Checked partial payment, overpayment and unbalanced allocations. Two authenticated tenants used matching farm and invoice keys with different settlement totals. Both raw records and report views stayed isolated. Cross-organization insertion failed.
 - dbt verified physical balances, issue coverage, value rollforward, invoice terms and receipt conservation. Live profitability, scale and production readiness remain unverified.
+
+## Persistent DEV and DBeaver · 2026-12-23
+
+- Initialized the dedicated local cluster, applied three migrations and ran 16 dbt models and 11 checks. Repeating setup retained the loaded cycle. A stop, start and reconnect preserved the totals.
+- Verified the saved DBeaver 26.3.1 profile and active PostgreSQL main, metadata and SQL editor sessions as `farm_reader`. The same PgPass login read 720 invoices. There are 26 source tables, 3 operational views and 16 reporting views.
+- Checked that the reader lacks table write grants and cannot see a second dummy organization in a rolled-back test. PostgreSQL denied TCP connections for both private roles.
+- Ran `.dev/bin/python -m tests.verify_devdb` as the reader. The eight [worksheet queries](../sql/01_follow_an_egg_sale.sql) returned 3, 4, 11, 1, 2, 3, 1 and 3 rows. All 500 dates × 40 columns matched `daily.csv`. July 5 yielded 16,714 regular eggs, a 7,707-egg wholesale pickup and a ₹44,161.11 invoice.
+- Re-ran `./run example`, `./run test` and `./run test --target qa`. Each build passed 11 dbt checks. Both suites passed 35 Python tests. The new server remained separate throughout.

@@ -59,3 +59,9 @@ Keep egg gross profit separate from spent-hen income, egg storage loss and feed 
 Use the same PostgreSQL ledger and dbt views for the full cycle and both supplied cases. Refresh planner statistics on each disposable database and materialize expensive shared inputs inside FIFO queries. This prevents repeated execution of window calculations on larger histories. Export sorted rows without audit clocks, retain clocks in the ledger, and use fixed ZIP timestamps. DEV and QA artifacts can then be compared directly.
 
 **Observed exception for seed 20271223.** The ready-feed transition left 197 kg on hand. Preserve the quantity and ₹6,697.49 book value for investigation. Evaluate a smaller final order and an explicit stock disposition in the next analysis. Do not silently expense or consume the balance.
+
+### ADR 009 · Persistent local PostgreSQL for validation · 2026-12-23 · Accepted
+
+The owner wants to inspect records in DBeaver and carry the same data into subsequent work. Retain the Phase 3 cycle in a dedicated local `layer_dev` cluster. Keep short acceptance cases and alternative seeds isolated to avoid duplicate dates and misleading totals. Migrate incrementally with recorded checksums. A dbt rebuild can refresh the reports without replacing inputs. A separate reader role can trace source lines and calculated views while the two private roles retain write access through a local socket.
+
+The existing local PostgreSQL distribution avoids a second installation. Only 127.0.0.1 port 55432 accepts DBeaver connections. The saved profile uses a private reader-only PgPass entry on this Mac. No startup agent, remote access, public network listener or paid hosting was added. After a reboot, use the Mac launcher. This is a synthetic development copy and does not satisfy production recovery requirements.

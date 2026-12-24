@@ -63,11 +63,12 @@ def sandbox(target):
             subprocess.run([*control, "stop", "-m", "fast"], check=True)
 
 
-def build(target, dsn):
+def build(target, dsn, work=None):
+    work = work or dsn["host"]
     env = dict(os.environ, DBT_SEND_ANONYMOUS_USAGE_STATS="false",
                DBT_ENV_SECRET_FARM_PASSWORD=dsn["password"], FARM_SOCKET=dsn["host"],
-               DBT_USE_COLORS="false", DBT_TARGET_PATH=dsn["host"] + "/target",
-               DBT_LOG_PATH=dsn["host"] + "/logs")
+               DBT_USE_COLORS="false", FARM_PG_PORT=str(dsn["port"]), DBT_TARGET_PATH=work + "/target",
+               DBT_LOG_PATH=work + "/logs")
     subprocess.run([Path(sys.executable).with_name("dbt"), "build", "--profiles-dir", ".",
                     "--target", target, "--no-version-check"], env=env,
                    cwd=ROOT / "analytics", check=True)

@@ -2,11 +2,19 @@
 
 **2026-12-23 · Phase 3 complete locally.** Independent Case A and Case B match all 62 supplied expectations. The seeded cycle reconciles 500 days across DEV and QA. [Test evidence](docs/TEST_RESULTS.md) · [Cycle guide](docs/CYCLE.md) · [Decisions](DECISIONS.md) · [Business rules](docs/BUSINESS_RULES.md)
 
+## Before Phase 4 · 2026-12-23
+
+The owner is reviewing the data manually in DBeaver. **Phase 4 has not started.** Use the persistent PostgreSQL DEV database `layer_dev` for future development on this Mac. It holds the 500-day Phase 3 cycle alone. [DBeaver guide](docs/DBEAVER.md) · [Manual validation SQL](sql/01_follow_an_egg_sale.sql)
+
+- `./run db start` starts the saved server. `./run db check` checks read access and totals. The Mac launcher opens the saved connection and worksheet.
+- After testing new migrations and models on disposable databases, `./run db build` applies them to this DEV copy. Keep existing data and applied migration files intact. Default example/test/cycle commands remain isolated.
+- The saved reader session, restart, repeated setup and all eight worksheet queries were verified. The 500 rows × 40 fields matched the exported CSV. No blocker remains for manual review.
+
 ## From a phone
 
-> Read AGENTS.md and PROGRESS.md. Start phase 4 with an independent report-to-ledger reconciliation for the default cycle. Show price, volume, feed, grade and payment timing effects. Keep UI and hosting deferred until the numbers and exceptions are reviewed.
+> Read AGENTS.md and PROGRESS.md. When the owner requests Phase 4, use persistent DEV and start with an independent report-to-ledger reconciliation for the default cycle. Show price, volume, feed, grade and payment timing effects. Keep UI and hosting deferred until the numbers and exceptions are reviewed.
 
-Use this checkout. Run `./run cycle` to recreate `output/cycle-20271223.zip` and the CSVs. The first file to inspect is `daily.csv`. Local outputs are reproducible and ignored by Git. A fresh checkout needs [setup](README.md). No live database, uploads, public services, frontend or paid infrastructure were added.
+Use this checkout. Run `./run cycle` to recreate `output/cycle-20271223.zip` and the CSVs. The first file to inspect is `daily.csv`. Local outputs are reproducible and ignored by Git. A fresh checkout needs [setup](README.md). The persistent server is local and synthetic. No production deployment, public service, frontend or paid infrastructure was added.
 
 ## Verified commands
 
