@@ -1,6 +1,12 @@
-# Verification record · 2026-12-23
+# Verification record
 
-## Milestones 2 and 3
+## DBeaver guide · 2026-12-27
+
+- Matched the [database guide](DATABASE_GUIDE.md) to PostgreSQL `information_schema.tables` and direct row counts as `farm_reader` in the saved `layer_dev` cycle. All 26 tables and 19 views in `ops` and `report` matched exactly once.
+- Ran all five [agreement worksheet](../sql/02_agreement_to_profit.sql) statements as the reader. They returned 1, 2, 3, 2 and 1 rows. For `W-2027-07-05`, 7,707 eggs × ₹5.73 matched the ₹44,161.11 bill. Cost was ₹39,700.65 and gross profit ₹4,460.46. Changing the payment cutoff from July 12 to July 13 reduced outstanding from ₹44,161.11 to zero.
+- Checked the July 6 two-date pickup against `report.fct_invoice`. The two cost rows total ₹75,711.00. The separate 13-egg loss cost ₹66.32, equal to period production cost less cost sold. These were read-only documentation checks on the synthetic cycle.
+
+## Milestones 2 and 3 · 2026-12-23
 
 **All 62 supplied expected values now match.** The former cost fixture is gone. Case A uses an independent farm key. Case B explicitly starts with its own later opening. The full-cycle generator has its own configuration and checks.
 

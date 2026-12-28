@@ -2,6 +2,12 @@
 
 **2026-12-23 · Phase 3 complete locally.** Independent Case A and Case B match all 62 supplied expectations. The seeded cycle reconciles 500 days across DEV and QA. [Test evidence](docs/TEST_RESULTS.md) · [Cycle guide](docs/CYCLE.md) · [Decisions](DECISIONS.md) · [Business rules](docs/BUSINESS_RULES.md)
 
+## Manual review · 2026-12-27
+
+The [plain-English database guide](docs/DATABASE_GUIDE.md) covers every farm table and view. Checked all 45 names, types and row counts against `layer_dev` and ran all five [agreement and profit queries](sql/02_agreement_to_profit.sql) as `farm_reader`. The July 5 W1 invoice earned ₹4,460.46 gross profit and cleared on July 13. No schema, data or pipeline changes.
+
+Next, run `./run db start` if needed, then follow the [three-table exercise](docs/DATABASE_GUIDE.md#one-sale-from-price-to-payment) in DBeaver. Review the synthetic buyer discount and credit days with the owner before using them as real terms. Phase 4 remains pending.
+
 ## Before Phase 4 · 2026-12-23
 
 The owner is reviewing the data manually in DBeaver. **Phase 4 has not started.** Use the persistent PostgreSQL DEV database `layer_dev` for future development on this Mac. It holds the 500-day Phase 3 cycle alone. [DBeaver guide](docs/DBEAVER.md) · [Manual validation SQL](sql/01_follow_an_egg_sale.sql)

@@ -4,6 +4,8 @@ The saved connection **Poultry Farm DEV** opens `layer_dev` on this Mac. It cont
 
 ## First look
 
+New to tables and relationships? The [farm database guide](DATABASE_GUIDE.md) explains the 26 tables and 19 views in plain English. Follow [one sale using just the Data tabs](DATABASE_GUIDE.md#one-sale-from-price-to-payment) or open [02_agreement_to_profit.sql](../sql/02_agreement_to_profit.sql) to see the matching records together.
+
 1. Double-click **Open Poultry DEV.command** in the project folder in Finder. It starts PostgreSQL if needed and asks DBeaver to open [01_follow_an_egg_sale.sql](../sql/01_follow_an_egg_sale.sql). If already connected, you can go straight to step 2.
 2. Expand **Poultry Farm DEV → Databases → layer_dev → Schemas** in Database Navigator. Some navigator layouts put **Schemas** directly under the connection.
 3. Open **report → Views → mart_cycle_daily → Data**. Sort by `day`. Each row summarizes one business date. DBeaver can display the first batch of rows before fetching more. Use the first worksheet query to jump directly to July 4–6.
