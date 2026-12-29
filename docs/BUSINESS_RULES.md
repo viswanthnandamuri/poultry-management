@@ -1,5 +1,7 @@
 # Operating model and reconciliation
 
+Read [the Phase 3.1 update](#phase-31--feed-evidence-and-revised-owner-context--2026-12-29) for the confirmed layer shed layout and current handling of deliveries, loads and consumption. Earlier examples below describe the original direct-issue histories.
+
 ## Owner context
 
 One layer business in NTR district, Andhra Pradesh, starts with zero birds, no inherited transactions and no opening debt. About 20,000 chicks is a plan. Record arrivals from source events. Four sheds and 40,000 stated capacity await a usable layout. Chicks arrive around two days old and move from rearing to layer accommodation. Each occupied shed holds one age group. One flock can span multiple sheds.
@@ -77,3 +79,13 @@ The expense allocation grain is source × day × flock × shed × rule version. 
 - Keep purchase invoice, receipt and actual issue separate. Normalize tonnes at 1,000 kg each. Moving average per item and store = remaining value plus new landed cost divided by combined kg. Value issues at that average.
 - Mill usable kg + measured loss must equal actual ingredient kg for this test. Cost per usable kg = (ingredient issue value + conversion costs) ÷ usable output. Charge production at final feed issue. Charging purchases or mill inputs again overstates cost. Exclude absorbed mill power and labour from overhead.
 - Allocate direct costs first, calendar-day costs over the service period, then shared costs by documented drivers such as bird-days. Preserve estimates and adjustments. Charge a bill difference once. Show operating production cost and the separate release of rearing cost. Keep family rent, owner capital, assets, debt, interest and by-product sales distinct.
+
+## Phase 3.1 · Feed evidence and revised owner context · 2026-12-29
+
+This section supersedes the earlier shed-layout uncertainty and the general assumption that any issue means feed consumed. The owner confirms four layer sheds with **40,000 birds in total** plus separate rearing accommodation. No individual shed limit or rearing shed count is confirmed. A flock retains its identity through movement. Bag stock follows its location until transferred. Check occupancy at use.
+
+- Keep individual receipt and run lots separate unless physically mixed. Book valuation follows a declared traced or pooled group. A lost sticker changes confidence only. Keep possible origins of a real mixture, with no invented draw split.
+- A transfer carries equal and opposite kg and paise. A load moves stock into a combined equipment account. Remove measured dispensing or supported disappearance once. Known losses and removals have separate legs. A bag count estimates loading only when other outflows are reconciled.
+- For each interval use one management charge in priority order of dispensing, reconciled equipment disappearance, loading, then a provisional net delivery. Leave use unknown when evidence stops at a load or delivery. Preserve an explicit zero separately from a missing check. A delayed count can replace a proxy. With multi-day gaps, show the interval difference and withhold unsupported daily allocation.
+- Retain the original day close. Compare current cost against original plus feed revisions and expense adjustments. Costs lacking material inputs remain incomplete. Egg denominators, FIFO valuation, posted revenue and settlement rules continue unchanged.
+- See [formulas, workflow and assumptions](BAGGED_FEED.md) and [DBeaver checks](../sql/03_bagged_feed.sql). Direct issues remain the historical basis of the original Phase 3 cycle.

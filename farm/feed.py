@@ -36,6 +36,10 @@ class Stock:
         self.ledger.post("feed_move", ["source_id", "item"], source_id=source, item=item,
                          store_id=STORE, step=self.step, day=day, kind=kind, kg=kg,
                          value_paise=value, **links)
+        if kind == "issue":
+            # Only the supplied synthetic direct-issue adapters call Stock.move.
+            self.ledger.post("issue_evidence", ["source_id","item"], source_id=source,
+                             item=item, basis="simulated_direct")
         self.balance[item] = mass + kg, amount + value
         return value
 

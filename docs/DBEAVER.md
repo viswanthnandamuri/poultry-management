@@ -1,10 +1,14 @@
 # Inspect the farm in DBeaver
 
-The saved connection **Poultry Farm DEV** opens `layer_dev` on this Mac. It contains the full synthetic Phase 3 cycle, seed 20271223. The 500 days run from January 1, 2027 through May 14, 2028. The two short acceptance cases stay isolated, so their July dates do not appear twice.
+The saved connection **Poultry Farm DEV** opens `layer_dev` on this Mac. The original cycle `NTR-CYCLE` uses seed 20271223. The 500 days run from January 1, 2027 through May 14, 2028. **Filter to a single farm ID.** The two new comparison histories repeat the same birds and sales. The two short acceptance cases remain isolated.
+
+## Review bagged feed
+
+Open [03_bagged_feed.sql](../sql/03_bagged_feed.sql) and run each statement separately. In **report → Views → fct_feed_daily → Data** choose `NTR-BAGS-HIDDEN` or `NTR-BAGS-VISIBLE`, S2 and April 28–30, 2028. Compare `delivered_kg`, `loaded_kg`, `used_kg` and `basis`. See [the worked example](BAGGED_FEED.md).
 
 ## First look
 
-New to tables and relationships? The [farm database guide](DATABASE_GUIDE.md) explains the 26 tables and 19 views in plain English. Follow [one sale using just the Data tabs](DATABASE_GUIDE.md#one-sale-from-price-to-payment) or open [02_agreement_to_profit.sql](../sql/02_agreement_to_profit.sql) to see the matching records together.
+New to tables and relationships? The [farm database guide](DATABASE_GUIDE.md) explains the tables and views in plain English. Follow [one sale using just the Data tabs](DATABASE_GUIDE.md#one-sale-from-price-to-payment) or open [02_agreement_to_profit.sql](../sql/02_agreement_to_profit.sql) to see the matching records together.
 
 1. Double-click **Open Poultry DEV.command** in the project folder in Finder. It starts PostgreSQL if needed and asks DBeaver to open [01_follow_an_egg_sale.sql](../sql/01_follow_an_egg_sale.sql). If already connected, you can go straight to step 2.
 2. Expand **Poultry Farm DEV → Databases → layer_dev → Schemas** in Database Navigator. Some navigator layouts put **Schemas** directly under the connection.
@@ -62,6 +66,8 @@ cd "$HOME/Poultry Management"
 | `./run db stop` | Stop only this local server, disconnect clients and retain data. Close work first. |
 | `./run db setup` | First installation. Repeating it preserves the loaded history and rebuilds views. |
 | `./run db build` | Apply pending migrations and rebuild/test the dbt views against existing DEV records. Use for later development. |
+| `./run db bags` | Upgrade and add the two comparison histories if absent. Keep the original cycle. |
+| `.dev/bin/python -m tests.verify_bags` | Run the two feed queries and compare the three histories. |
 | `.dev/bin/python -m tests.verify_devdb` | Run the worksheet and compare every daily value to the default Phase 3 CSV. Requires the corresponding `./run cycle` export. |
 
 Closing DBeaver leaves PostgreSQL running. No login service was installed. After a Mac restart use the Finder launcher or `./run db start`. If a connection is refused, check status before changing DBeaver settings. If port 55432 is occupied, leave any unrelated server alone. Inspect the private project log at `.local/postgres-dev/postgres.log`.

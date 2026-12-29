@@ -30,7 +30,9 @@ QUERIES = {
     "fifo": "select * from report.fct_fifo order by day,source_id,laid_day",
     "feed": "select * from report.fct_feed_ledger order by step",
     "mill": "select * from report.fct_mill order by day,source_id",
-    "costs": "select * from report.fct_shed_cost order by day,shed",
+    "costs": """select org_id,farm_id,day,shed,flock,live_birds,feed_kg,feed_paise,original_expense_paise,
+                       adjustment_paise,estimated_paise,operating_paise,released_paise
+                from report.fct_shed_cost order by day,shed""",
     "expenses": """select org_id,farm_id,source_id,category,day,shed,flock,rule_version,s.amount_paise
                    from ops.expense_split s join ops.expense using (org_id,farm_id,source_id)
                    order by day,shed,source_id""",
@@ -49,7 +51,9 @@ def export_cycle(db, p, rows, target):
     for filename, query in QUERIES.items():
         cursor = db.execute(query)
         with (folder / f"{filename}.csv").open("w", newline="") as file:
-            names = [d.name for d in cursor.description if d.name not in ("recorded_at", "actor")]
+            # Keep the original Phase 3 portable contract. Bag comparisons have their own worksheet.
+            exclude = {"recorded_at","actor","feed_provisional","feed_incomplete","selected_lay_feed_inr"}
+            names = [d.name for d in cursor.description if d.name not in exclude]
             writer = csv.writer(file)
             writer.writerow(names)
             for row in cursor:

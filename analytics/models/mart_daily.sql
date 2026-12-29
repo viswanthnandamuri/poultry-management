@@ -5,14 +5,15 @@ with production as materialized (
     from {{ ref('fct_layer') }} group by org_id, farm_id, day
 ), stock as materialized (
     select org_id, farm_id, day, sum(closing_eggs) filter (where grade='regular') as ending_regular_eggs,
-           sum(closing_paise) / 100 as ending_egg_value_inr
+           case when count(closing_paise)=count(*) then sum(closing_paise)/100 end as ending_egg_value_inr
     from {{ ref('fct_stock') }} group by org_id, farm_id, day
 ), loss as materialized (
-    select org_id, farm_id, day, sum(eggs) as lost, sum(assigned_paise) / 100.0 as loss_inr
+    select org_id, farm_id, day, sum(eggs) as lost,
+           case when count(assigned_paise)=count(*) then sum(assigned_paise)/100.0 end as loss_inr
     from {{ ref('fct_fifo') }} where kind='stock_loss' group by org_id, farm_id, day
 ), sales as materialized (
     select org_id, farm_id, day, sum(invoice_inr) as sales_inr,
-           sum(cost_of_eggs_sold_inr) as cost_of_eggs_sold_inr
+           case when count(cost_of_eggs_sold_inr)=count(*) then sum(cost_of_eggs_sold_inr) end as cost_of_eggs_sold_inr
     from {{ ref('fct_invoice') }} group by org_id, farm_id, day
 )
 select org_id, farm_id, day, all_eggs, commercial_eggs,
@@ -25,11 +26,14 @@ select org_id, farm_id, day, all_eggs, commercial_eggs,
        case when commercial_eggs = 0 then cost_paise / 100.0 else 0 end as unassigned_cost_inr,
        round(cost_paise / (100.0 * nullif(commercial_eggs,0)),6) as cost_per_commercial_egg_inr,
        round(cost_paise / (100.0 * nullif(all_eggs,0)),6) as cost_per_collected_egg_inr,
-       case when all_eggs = 0 then 'No collections' when commercial_eggs = 0 then 'No eligible eggs' end as undefined_reason,
+       case when incomplete then 'Incomplete feed cost' when all_eggs = 0 then 'No collections' when commercial_eggs = 0 then 'No eligible eggs' end as undefined_reason,
        ending_regular_eggs, ending_egg_value_inr,
-       coalesce(lost,0) as stock_loss_eggs, coalesce(loss_inr,0) as stock_loss_inr,
-       coalesce(sales_inr,0) as sales_inr, coalesce(cost_of_eggs_sold_inr,0) as cost_of_eggs_sold_inr,
-       coalesce(sales_inr,0) - coalesce(cost_of_eggs_sold_inr,0) as gross_profit_inr
+       coalesce(lost,0) as stock_loss_eggs, case when lost is null then 0 else loss_inr end as stock_loss_inr,
+       coalesce(sales_inr,0) as sales_inr,
+       case when sales_inr is null then 0 else cost_of_eggs_sold_inr end as cost_of_eggs_sold_inr,
+       case when sales_inr is null then 0 else sales_inr-cost_of_eggs_sold_inr end as gross_profit_inr,
+       provisional as feed_provisional,incomplete as feed_incomplete,
+       feed_revision_paise/100.0 as feed_revision_inr
 from production join {{ ref('fct_cost_pool') }} using (org_id, farm_id, day)
 join stock using (org_id, farm_id, day)
 left join loss using (org_id, farm_id, day)

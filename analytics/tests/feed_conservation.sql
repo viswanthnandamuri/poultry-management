@@ -1,6 +1,8 @@
-select org_id, farm_id, source_id from {{ ref('fct_feed_ledger') }}
+select org_id, farm_id, source_id from {{ ref('fct_feed_ledger') }} l
 where closing_kg < 0 or closing_paise < 0 or (closing_kg = 0 and closing_paise <> 0)
-   or (kind in ('issue','mill_input','count_adjustment')
+   or (not exists(select from {{ source('ops','feed_move') }} m
+          where (m.org_id,m.farm_id,m.step)=(l.org_id,l.farm_id,l.step) and m.event_id is not null)
+       and kind in ('issue','mill_input','count_adjustment')
         and value_paise is distinct from round(kg * opening_paise / nullif(opening_kg,0)))
 union all
 select org_id, farm_id, source_id from {{ ref('fct_mill') }}

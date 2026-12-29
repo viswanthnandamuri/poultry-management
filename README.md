@@ -4,6 +4,18 @@ Layer farm in NTR district, Andhra Pradesh. Run two independent acceptance examp
 
 **Resuming from a phone?** Start at [PROGRESS.md](PROGRESS.md). See the [operating rules and diagram](docs/BUSINESS_RULES.md), [decisions](DECISIONS.md) and [verified numbers](docs/TEST_RESULTS.md).
 
+## Phase 3.1 · Bagged feed
+
+Read [the feed walkthrough and recovery steps](docs/BAGGED_FEED.md). The [DBeaver worksheet](sql/03_bagged_feed.sql) checks S2 over two days and traces the egg cost to three ingredient lots. Select one `farm_id` at a time. `NTR-CYCLE` remains the original history. `NTR-BAGS-HIDDEN` and `NTR-BAGS-VISIBLE` are alternative simulations of the same farm.
+
+```sh
+./run cycle --bagged --seed 20271223
+./run db bags
+.dev/bin/python -m tests.verify_bags
+```
+
+The first command runs a disposable comparison. The second upgrades the saved synthetic DEV database and adds the comparison histories if absent. The third verifies the worksheet as the reader. On a fresh checkout complete `./run db setup` before using `./run db bags`.
+
 ## Browse the persistent DEV database
 
 Start with the [farm database in plain English](docs/DATABASE_GUIDE.md). It explains every table and view, what each row represents and how to follow a buyer's terms through to profit and payment. Try the [five read-only queries](sql/02_agreement_to_profit.sql) alongside it.

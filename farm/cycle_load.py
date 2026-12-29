@@ -104,13 +104,18 @@ def eggs(ledger, p, row, live, held):
     return held
 
 
-def load_cycle(ledger, config, rows):
+def load_cycle(ledger, config, rows, *, bag_events=None):
     p = dict(config, quote_source="SYNTHETIC_NECC_FORMAT", market="Vijayawada", quote_basis_eggs=100,
              grade_treatment={"regular":"commercial", "large":"commercial", "broken":"reject immediately",
                               "small":"giveaway only", "double_yolk":"giveaway only"})
     if p["synthetic_only"] is not True:
         raise ValueError("Synthetic cycles only")
-    plan, feed = price_feed(p, rows)
+    # Keep the same simulated birds and eggs, replacing direct feeding for whole lay dates.
+    bag_days = {e["day"] for e in bag_events or []}
+    if not bag_days <= {r["day"] for r in rows if r["phase"]=="lay"}:
+        raise ValueError("Bag experiment must fall within lay")
+    plan, feed = price_feed(p, (r for r in rows if r["day"] not in bag_days))
+    pending = {}
     expenses = {r["day"]:sum(paise(x) for x in r["expenses_inr"].values()) for r in rows}
     chick_cost = p["chicks"] * p["chick_paise"]
     pool = chick_cost + sum(feed[r["day"]]+expenses[r["day"]] for r in rows if r["phase"]=="rearing")
@@ -150,7 +155,7 @@ def load_cycle(ledger, config, rows):
                 event(ledger, f"loss:{day}", flock, step+1, "mortality", losses, day)
                 for shed, (delta, _) in losses.items():
                     live[shed] += delta
-            if set(row["issues"]) != live.keys():
+            if day not in bag_days and set(row["issues"]) != live.keys():
                 raise ValueError("Feed issued outside placement")
             for category, rupees in row["expenses_inr"].items():
                 source = f"expense:{day}:{category}"
@@ -179,8 +184,20 @@ def load_cycle(ledger, config, rows):
             for shed, share in split(release, live).items():
                 ledger.post("flock_release", ["flock","day","shed"], day=day, flock=flock,
                             shed=shed, live_birds=live[shed], released_paise=share)
-            ledger.post("cost_pool", ["day"], day=day, source_id=f"close:{day}", cost_paise=operating+release)
+            if day in bag_days:
+                pending[day] = (set(live),expenses[day]+release)
+            else:
+                ledger.post("cost_pool", ["day"], day=day, source_id=f"close:{day}", cost_paise=operating+release)
             held = eggs(ledger, p, row, live, held)
         if live or lay_number != p["lay_days"]:
             raise ValueError("Cycle is incomplete")
+        if bag_days:
+            from .bags import submit
+            daily = submit(ledger,bag_events,reviewer="synthetic-owner",reason="Initial observations")
+            for day,(sheds,other_cost) in pending.items():
+                amounts = {r["shed"]:r["cost_paise"] for r in daily if r["day"]==day}
+                if amounts.keys()!=sheds or None in amounts.values():
+                    raise ValueError("Incomplete bag experiment")
+                ledger.post("cost_pool", ["day"],day=day,source_id=f"close:{day}",
+                            cost_paise=other_cost+sum(amounts.values()))
         ledger.validate()

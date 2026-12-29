@@ -1,5 +1,29 @@
 # Verification record
 
+## Phase 3.1 bagged feed
+
+**2026-12-29 · Seed 20271223.** Reference values are confined to the tests and this evidence. The original two acceptance cases and full cycle remained independent. All five requested groups ran against actual PostgreSQL records and reporting views.
+
+| Check | Expected | Observed |
+|---|---|---|
+| Actual traced mill draws | ₹81,120 for 2,940 kg, 58 × 50 kg and 40 kg loose | ₹81,120, 2,940 kg, 58 bags and 40 loose. A new formula and purchase preserved the old run. |
+| Explicitly mixed raw stock | ₹22/kg input, ₹82,320 output, ₹28/kg | ₹22, ₹82,320 and ₹28. Both possible origin lots retained. |
+| Delivery only | 1,000 kg, ₹29,600 unchanged inventory, unknown close and use | 1,000 kg and ₹29,600 transferred. No issue or recorded use. Both fields null. |
+| Two P or two M bags left | 900 kg, ₹26,400 or ₹26,800 traced | 900 kg in each. ₹26,400 with P left, ₹26,800 with M left. |
+| Same close under pooled valuation | ₹26,640 either way | ₹26,640 with either pair. Unlabelled stock kept no physical split. Traced cost unknown. |
+| Next day, two P bags | 100 kg and ₹3,200, two days ₹29,600 | 100 kg, ₹3,200, ₹29,600 total at ₹29.60/kg. No verified use. |
+| Equipment at ₹30/kg | 850 kg, ₹25,500 and ₹1,500 carried | 850 kg at ₹25,500. Next opening 50 kg and ₹1,500. |
+| Partial bag with a second size | 35 kg out of 50, 15 loose, two untouched 25 kg bags | 35 loaded. 15 loose carried with two 25 kg bags. No remaining full 50 kg bag. |
+| Control cases | Block unknown pack weight, overdraft, tenant breach and conflicting retry. Accept two genuine trips. | Passed. Replayed ID gave one transfer. Two distinct IDs moved 160 kg. Return, second shed, reversal, change of flock and missing label were exercised. |
+| Later count and interval | Replace proxy once. Keep missing daily distribution unknown. | ₹29,600 → ₹26,400 once. Separate two-day gap reconciled to 900 kg, ₹26,400 without a last-day charge. |
+
+- `./run example`, `./run test` and `./run test --target qa` each built 21 views and passed 12 dbt checks. Each test suite passed **54 Python tests** including the original 35. The two-day example still gave ₹1,63,760 cost and ₹24,404 gross profit. Covered meter priority, losses, signed load discrepancies, direct issue flags, zero kg and deferred database guards.
+- Before editing, `./run cycle --seed 20271223` and `./run cycle --target qa` each passed the original 11 dbt checks. Final runs passed 12. An intermediate QA export picked up three extra report fields while the exporter was running. Fresh runs with the 40-column compatibility list restored byte equality. `.dev/bin/python tests/verify_export.py` checked 500 days, 720 invoices and five grades. The before/after ZIP SHA-256 was `d51e8ad2ea70bef6806dcabcb95ad138991a49486109281dfcf05df7d11edb49`.
+- `./run cycle --bagged` and `./run cycle --bagged --target qa` ran paired 500-day histories. The final QA rerun also included the unused fourth layer location. Both bagged histories produced 56,44,088 eggs, ₹3,17,12,795.36 production cost and ₹3,32,77,192.97 sales. Hidden use was null. Visible hopper checks shifted ₹2,547.30 one day later. [Daily amounts](BAGGED_FEED.md#what-changes-in-cost-per-egg).
+- `./run db bags` including a repeat, `./run db build`, `.dev/bin/python -m tests.verify_devdb` and `.dev/bin/python -m tests.verify_bags` passed. The original eight queries and 500 × 40 fields matched. The two new read-only statements returned four S2 rows and one mill trace with three receipt lines. Shed and mill differences were zero.
+- Final reader check matched all 56 table and view names to the guide. All 846 original shed-days retain explicit direct simulation evidence. Each comparison has 840 direct shed-days, four load or balance days and two delivery-only days. The nine QA comparison rows matched saved DEV. S2 on April 30 shows ₹29,357.14 provisional with both load and use null.
+- `.dev/bin/python -m tests.verify_bag_backup` restored the pre-upgrade dump to disposable QA. The first slow query without statistics was cancelled. With `ANALYZE` the restored reader returned 500 dates, 56,44,088 eggs and ₹3,32,77,192.97 sales. No production or database cutover was run. Physical hopper operation, weights and field translations still need on-farm checks.
+
 ## DBeaver guide · 2026-12-27
 
 - Matched the [database guide](DATABASE_GUIDE.md) to PostgreSQL `information_schema.tables` and direct row counts as `farm_reader` in the saved `layer_dev` cycle. All 26 tables and 19 views in `ops` and `report` matched exactly once.

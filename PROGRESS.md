@@ -1,5 +1,17 @@
 # Resume here
 
+## Phase 3.1 verified locally · 2026-12-29
+
+**Stop at manual review. Phase 4 has not started.** [Feed guide](docs/BAGGED_FEED.md) · [Two validation queries](sql/03_bagged_feed.sql) · [Evidence](docs/TEST_RESULTS.md#phase-31-bagged-feed) · [Decisions](DECISIONS.md).
+
+The `layer_dev` upgrade is installed and backed up locally. Select one farm at a time. `NTR-CYCLE` is the original 500-day baseline. `NTR-BAGS-HIDDEN` and `NTR-BAGS-VISIBLE` repeat the same birds and sales. Only the last three laying days switch to bag evidence. Measured hopper carryover moves ₹2,547.30 from April 28 to April 29. April 30 remains provisional and use is unknown.
+
+- `./run example`, `./run test` and `./run test --target qa` passed. Both suites passed 54 Python tests and 12 dbt checks. Baseline DEV and QA ZIPs matched the pre-change archive. Both `./run cycle --bagged` targets, `./run db bags`, the original and new reader checks and the isolated restore drill passed.
+- **Next phone task** — run `./run db start` if needed, then `.dev/bin/python -m tests.verify_bags`. Review S2's 43 kg equipment carryover, missing April 30 close and the three-lot mill trace. Confirm the real hopper and line boundary, recoverable residuals, bag weights and pooling policy before changing costing assumptions. Await owner direction.
+- Owner update supersedes older layout notes. Four layer sheds total 40,000 birds. Individual capacity and the number of separate rearing sheds are open. The paired scenario uses one example rearing location and four layer locations.
+
+## Prior milestones
+
 **2026-12-23 · Phase 3 complete locally.** Independent Case A and Case B match all 62 supplied expectations. The seeded cycle reconciles 500 days across DEV and QA. [Test evidence](docs/TEST_RESULTS.md) · [Cycle guide](docs/CYCLE.md) · [Decisions](DECISIONS.md) · [Business rules](docs/BUSINESS_RULES.md)
 
 ## Manual review · 2026-12-27
@@ -10,7 +22,7 @@ Next, run `./run db start` if needed, then follow the [three-table exercise](doc
 
 ## Before Phase 4 · 2026-12-23
 
-The owner is reviewing the data manually in DBeaver. **Phase 4 has not started.** Use the persistent PostgreSQL DEV database `layer_dev` for future development on this Mac. It holds the 500-day Phase 3 cycle alone. [DBeaver guide](docs/DBEAVER.md) · [Manual validation SQL](sql/01_follow_an_egg_sale.sql)
+The owner is reviewing the data manually in DBeaver. Use the persistent PostgreSQL DEV database `layer_dev` for future development on this Mac. The original 500-day cycle remains under `NTR-CYCLE`. [DBeaver guide](docs/DBEAVER.md) · [Manual validation SQL](sql/01_follow_an_egg_sale.sql)
 
 - `./run db start` starts the saved server. `./run db check` checks read access and totals. The Mac launcher opens the saved connection and worksheet.
 - After testing new migrations and models on disposable databases, `./run db build` applies them to this DEV copy. Keep existing data and applied migration files intact. Default example/test/cycle commands remain isolated.

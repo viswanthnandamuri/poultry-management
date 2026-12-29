@@ -2,7 +2,7 @@
 
 Start with **one sale**. A buyer collects eggs, the farm sends a bill, and the buyer pays later. You can follow all three events in DBeaver. You can also find what those eggs cost the farm.
 
-This guide covers the **26 tables and 19 views** in the farm reader's `ops` and `report` folders. The examples and row counts come from the synthetic Phase 3 cycle in `layer_dev`, seed `20271223`, January 1, 2027 to May 14, 2028. The prices and terms are practice data. The two short acceptance cases live separately.
+Phase 3.1 adds [six tables and five views for bagged feed](#phase-31-feed-records) to the original 26 tables and 19 views. For every earlier example and row count, **filter to `farm_id = 'NTR-CYCLE'`** in `layer_dev`. The original synthetic cycle uses seed `20271223` and runs January 1, 2027 to May 14, 2028. Comparison histories repeat the same business events. The two short acceptance cases live separately.
 
 ## Find your starting point
 
@@ -16,6 +16,7 @@ Double-click **Open Poultry DEV.command**. In DBeaver, expand **Poultry Farm DEV
 | Which farm, sheds, flock and grades are these? | `ops.farm` | [Farm setup](#farm-setup) |
 | How many birds moved, died or remained? | `report.fct_bird_daily` | [Birds](#birds) |
 | How much feed did we buy, make and use? | `report.fct_feed_ledger` | [Feed](#feed) |
+| What did the shed receive, load and use? | `report.fct_feed_daily` | [Bagged feed](#phase-31-feed-records) |
 | What did it cost to produce today's eggs? | `report.fct_shed_cost` | [Production cost](#production-cost) |
 | How many eggs came in and went out? | `ops.stock_run` | [Egg movements](#egg-movements) |
 | What did the eggs sold cost? What is left? | `report.fct_fifo` | [Egg valuation](#egg-valuation) |
@@ -48,7 +49,7 @@ Queries 2 and 4 also show a walk-in sale, `C-2027-07-05`. It has no agreement. I
 
 ## How to read the database
 
-A **table** stores records. A **view** runs a saved calculation or lookup when you open it. In this database, `ops` holds 26 tables and 3 working views. The 16 `report` views reuse those records. Seeing the same sale in both places is normal. Count it once.
+A **table** stores records. A **view** runs a saved calculation or lookup when you open it. In this database, `ops` holds 32 tables and 3 working views. The 21 `report` views reuse those records. Seeing the same sale in both places is normal. Count it once.
 
 | Word | Everyday meaning | Farm example |
 |---|---|---|
@@ -320,7 +321,7 @@ Match `source_id` to `ops.feed_move.batch_id` for all the ingredients taken out 
 
 One item on one movement, identified by `source_id` and `item`. Read `kg` and `value_paise` with their signs. A purchase receipt adds stock. Mill inputs take ingredients out, mill output puts finished feed in, and an issue sends feed to birds. A count adjustment records a difference.
 
-Use `purchase_id` for the purchase, `batch_id` for the mill run, or `shed` and `flock` for consumption. For feed eaten, filter to `kind = 'issue'`. Charging the ingredient purchase, milling inputs and final issue as three expenses would count the same feed multiple times.
+Use `purchase_id` for the purchase, `batch_id` for the mill run, or `shed` and `flock` for delivery and use. The original simulation uses `kind = 'issue'` for direct feeding. For bag records read `report.fct_feed_daily`. A transfer changes location, a load moves feed into equipment, and a dispensing record tracks outflow. Charging the purchase, milling inputs and final issue as three expenses would count the same feed multiple times.
 
 ### `ops.feed_count` — Did the actual feed weight match the books?
 
@@ -376,7 +377,7 @@ Follow `flock` back to `ops.flock` for the original cost. Follow `day`, `shed` a
 
 **View · Daily shed cost fact · 720 rows**
 
-One laying day, shed and flock. The view totals feed issues from `ops.feed_move` and charges from `ops.expense_split` separately, then joins each total to `ops.flock_release` by day, shed and flock. This avoids repeating each feed issue for every bill.
+One laying day, shed and flock. The view uses the selected daily charge from `report.fct_feed_daily` and totals expenses from `ops.expense_split` separately, then joins each to `ops.flock_release` by day, shed and flock. This avoids repeating each feed amount for every bill.
 
 `operating_paise` includes feed, original expenses and adjustments. Add `released_paise` for the full production cost. `estimated_paise` identifies the estimated part already included in the original expenses.
 
@@ -504,4 +505,52 @@ For other days, start with **opening egg value + production cost**. Check that i
 
 ### Behind the scenes
 
-Two setup tables are outside the reader's 45 farm objects. `dev_admin.migration` records each applied database change and its file checksum. `dev_admin.dataset` records which synthetic scenario was loaded for the farm. They help keep the local database reproducible. Neither contributes a business measure.
+Two setup tables are outside the reader's 56 farm objects. `dev_admin.migration` records each applied database change and its file checksum. `dev_admin.dataset` records the baseline scenario. They help keep the local database reproducible. Neither contributes a business measure.
+
+## Phase 3.1 feed records
+
+For these entries open [the S2 walkthrough](BAGGED_FEED.md). In all joins include `org_id` and `farm_id`. Use the same grade, egg and invoice reports as before. Production cost now uses a single selected feed charge for each shed and flock. Start with the daily view, then follow the event and lot.
+
+### `report.fct_feed_daily` — Which number did we use for eggs?
+
+**View · Daily fact.** One business date, shed and flock. Compare delivered, loaded and used kg. `cost_kg` and `cost_paise` are the selected quantity and amount. Read `basis`, `provisional`, `incomplete` and `problem` before using them. A blank close means unknown. This combines direct issues with the latest bagged revision and feeds `report.fct_shed_cost`.
+
+### `report.fct_feed_lot_day` — Which bags supplied the load?
+
+**View · Lot detail fact.** One daily shed and flock row per contributing bag lot. Match the daily keys above and `lot_code` to `ops.feed_lot`. Check opening, deliveries, transfers, spills and close. In `closing_packs` a positive key is net kg per full bag. Key `0` holds kg of loose feed. No lot split of mixed hopper use is assumed.
+
+### `ops.feed_event` — Who reported the physical operation?
+
+**Table · Event header fact.** One unique submission ID with local time, origin, destination, responsible person and original fields in `payload`. The same ID can safely be retried with identical contents. Match `event_id` to the signed legs in `ops.feed_move`. A transfer has an outgoing and incoming leg for each line.
+
+### `ops.feed_lot` — What does the sticker represent?
+
+**Table · Lot dimension.** One internal code tied to one purchase line or mill run, its original pack groups, loose kg, policy and item. Use `purchase_id` to find `ops.feed_purchase.source_id` or `batch_id` to find `ops.mill_batch.source_id`. A sticker is shared by many bags.
+
+### `ops.feed_recipe` — What did we plan to put in the mill?
+
+**Table · Recipe revision dimension.** One immutable `formula_version` with target quantities by material. Match that version on the finished lot and mill run. Actual ingredients and costs come from `mill_input` rows in `ops.feed_move` by `batch_id`. Adding targets to actuals would overstate inputs.
+
+### `ops.feed_origin` — Which lots could have contributed?
+
+**Table · Many-to-many bridge.** One possible originating lot per movement. Match `source_id` and `item` to `ops.feed_move` and `lot_code` to `ops.feed_lot`. A mixed outflow can have several candidates. The bridge records no measured percentage. Never repeat a movement amount for every candidate.
+
+### `ops.issue_evidence` — What did an older issue mean?
+
+**Table · Evidence lookup.** One classification per known direct movement, matched by `source_id` and `item`. A simulated direct issue has an explicit basis. An unclassified historical issue retains its cost and receives a review flag. We have no measured biological intake for it.
+
+### `ops.feed_revision` — Did a later observation change the number?
+
+**Table · Audit fact.** One version per farm, date, shed and flock. `facts` and `lots` retain the daily calculation and breakdown. Compare revisions by `revision` and inspect `reviewer`, `reason` and `recorded_at`. Earlier charges and their replacements are alternatives. Use the latest once.
+
+### `report.stg_feed_revision` — Which calculation is current?
+
+**View · Staging.** One latest revision per shed, date and flock with the first amount retained as `first_paise`. The daily and lot views unpack this same revision. The difference from the first charge explains a later change in egg cost.
+
+### `report.fct_feed_carry` — What quantity and value remain in each location?
+
+**View · Movement and running balance fact.** One signed bagged ledger leg with its effective `event_at`. `stock_kg` and `stock_paise` accumulate by store, item and `cost_key`. For a traced lot the key is its code. For a valued pool it is `@average`. Filter `is_last` for ending book balances. Equipment balances can include quantities awaiting a physical check.
+
+### `report.mart_feed_period` — What did a kilogram cost across days?
+
+**View · Period summary.** One shed and flock for the loaded period. It sums matching costs and kg from `report.fct_feed_daily` before division. Read `missing_use_days`, `missing_cost_days` and `provisional_days`. A rate for covered days alone can hide missing observations.

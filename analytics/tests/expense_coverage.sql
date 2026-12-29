@@ -1,6 +1,6 @@
 -- Validate every service-day slice. A late bill restates rounded original entitlement.
 with active as (
-    select distinct org_id,farm_id,day from {{ source('ops','feed_move') }} where kind='issue'
+    select distinct org_id,farm_id,day from {{ ref('fct_feed_daily') }}
 ), required as (
     select e.org_id,e.farm_id,e.source_id,d.day,e.amount_paise,coalesce(o.amount_paise,0) as prior,
            d.day-e.service_from as elapsed, e.service_to-e.service_from+1 as span

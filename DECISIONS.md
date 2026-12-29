@@ -65,3 +65,21 @@ Use the same PostgreSQL ledger and dbt views for the full cycle and both supplie
 The owner wants to inspect records in DBeaver and carry the same data into subsequent work. Retain the Phase 3 cycle in a dedicated local `layer_dev` cluster. Keep short acceptance cases and alternative seeds isolated to avoid duplicate dates and misleading totals. Migrate incrementally with recorded checksums. A dbt rebuild can refresh the reports without replacing inputs. A separate reader role can trace source lines and calculated views while the two private roles retain write access through a local socket.
 
 The existing local PostgreSQL distribution avoids a second installation. Only 127.0.0.1 port 55432 accepts DBeaver connections. The saved profile uses a private reader-only PgPass entry on this Mac. No startup agent, remote access, public network listener or paid hosting was added. After a reboot, use the Mac launcher. This is a synthetic development copy and does not satisfy production recovery requirements.
+
+## 2026-12-29 · Phase 3.1
+
+### ADR 010 · Evidence and inventory boundaries · Confirmed workflow, development policy
+
+The owner confirmed four layer sheds together hold 40,000 birds, with separate rearing accommodation. Per-shed capacities and the number of rearing sheds remain unconfirmed. Staff currently record bags delivered. Tipping into a hopper is reported, while equipment, residual stock and dispensing measurements need field verification.
+
+Keep `ops.feed_move` as the signed inventory ledger. Extend its links to submission, physical lot, pack changes and valuation group. Transfers and loads carry value across locations. A provisional management charge never creates another stock withdrawal. Unobserved hopper outflow stays unreconciled. Using deliveries alone to claim measured consumption would conceal differences in shed and hopper carryover and bias daily margin.
+
+### ADR 011 · Traced lots, pools and measurement · Accepted for tests, operating policy pending
+
+Use identified carrying cost for traced management lots and the existing moving weighted average for explicitly interchangeable groups. Keep the policy fixed per item in the adapter. A common room or a missing label cannot establish a physical blend. Record possible origins of actual mixtures. For the sample, use one mixed equipment pool per shed. Confirm actual line boundaries, bag weights, opening balances and accounting treatment with the owner before relying on them.
+
+Prefer a valued meter reading, then a reconciled disappearance, then a logged or count-derived load, then net delivery. Show uncertainty even when a provisional price is available. Missing dates require an interval review. Withdraw superseded proxies, retain original calculations and block incompatible rewrites of posted movements. This leaves unresolved days visible instead of moving their entire cost into the next count date.
+
+### ADR 012 · Experiment isolation and recovery · Accepted for local development
+
+Keep `NTR-CYCLE` and its original exports. Add independent `NTR-BAGS-HIDDEN` and `NTR-BAGS-VISIBLE` histories under the same synthetic organization for manual comparison. This extends ADR 009. The separate keys make the cost effect reproducible but require explicit filtering everywhere. The last three laying days change while the rearing pool and commercial records remain comparable. Save a private PostgreSQL dump before the first upgrade and test restoration on a temporary cluster. No production migration or deployment is authorized.

@@ -37,22 +37,30 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=["example", "test", "cycle"])
     parser.add_argument("--seed", type=int)
+    parser.add_argument("--bagged",action="store_true",help="Compare two bagged histories with the direct cycle")
     parser.add_argument("--target", choices=DATABASES, default="dev")
     args = parser.parse_args()
     if args.seed is not None and args.action != "cycle":
         parser.error("--seed is for cycle runs only")
+    if args.bagged and args.action != "cycle":
+        parser.error("--bagged is for cycle runs only")
     with sandbox(args.target) as (db, admin, dsn):
         if args.action == "cycle":
             p = scenario(args.seed)
             rows = list(generate(p))
             load_cycle(Ledger(db, TENANT, "NTR-CYCLE"), p, rows)
+            if args.bagged:
+                from .bag_cycle import paired, compare
+                paired(db,p["seed"])
         else:
             demo(db, TRANSFER).load_transfer(fixture_inputs(TRANSFER)[2])
             demo(db).load(fixture_inputs()[2])
         # Each run has fresh tables. Give the planner real cardinalities before FIFO joins.
         admin.execute("analyze")
         build(args.target, dsn)
-        if args.action == "cycle":
+        if args.bagged:
+            compare(db)
+        elif args.action == "cycle":
             export_cycle(db, p, rows, args.target)
             report(db, cycle=True)
         elif args.action == "example":
@@ -60,10 +68,12 @@ def main():
         else:
             from tests.test_ledger import Acceptance
             from tests.test_cycle import CycleTests
+            from tests.test_bags import BagTests
+            BagTests.db = db
             Acceptance.db, Acceptance.admin, Acceptance.dsn = db, admin, dsn
             CycleTests.db = db
             suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(cls)
-                                       for cls in (Acceptance,CycleTests))
+                                       for cls in (Acceptance,CycleTests,BagTests))
             result = unittest.TextTestRunner(verbosity=2).run(suite)
             if not result.wasSuccessful():
                 sys.exit(1)

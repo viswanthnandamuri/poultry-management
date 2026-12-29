@@ -28,3 +28,9 @@ sources:
       - name: flock_release
       - name: cycle_day
       - name: egg_count
+      - name: feed_event
+      - name: feed_recipe
+      - name: feed_lot
+      - name: feed_origin
+      - name: feed_revision
+      - name: issue_evidence

@@ -158,7 +158,45 @@ def migrate(admin):
                                   "using (org_id={})").format(name,sql.Literal(TENANT)))
 
 
-def setup(seed):
+def backup_before_bags(admin):
+    """Capture the old DEV database before its first upgrade. Keep the dump local."""
+    if not admin.execute("select to_regclass('dev_admin.migration') as t").fetchone()["t"]:
+        return
+    if admin.execute("select 1 from dev_admin.migration where name='004_bagged_feed.sql'").fetchone():
+        return
+    dest = HOME / "before-bags.dump"
+    if dest.exists():
+        raise SystemExit("Preserve or move the existing before-bags.dump before retrying migration.")
+    with tempfile.TemporaryDirectory(dir=HOME) as work:
+        path = Path(work) / dest.name
+        subprocess.run([POSTGRES_BIN_PATH/"pg_dump","-h",SOCKET,"-p",str(PORT),"-U","postgres",
+                        "-Fc","-f",path,DB],check=True,env=dict(os.environ,PGPASSWORD=password("postgres")))
+        subprocess.run([POSTGRES_BIN_PATH/"pg_restore","--list",path],check=True,stdout=subprocess.DEVNULL)
+        path.rename(dest)
+    print("Saved the pre-upgrade DEV snapshot privately in the project.")
+
+
+def mark_simulated_direct(db,p):
+    # Never infer the meaning of an arbitrary historical 'issue' from its name.
+    expected = {(r["day"],shed,item):kg for r in generate(p)
+                for shed,items in r["issues"].items() for item,kg in items.items()}
+    if db.execute("""select 1 from ops.feed_move m left join ops.issue_evidence i
+                      using(org_id,farm_id,source_id,item)
+                      where org_id=%s and farm_id='NTR-CYCLE' and m.kind='issue'
+                        and i.basis is null limit 1""",(TENANT,)).fetchone() is None:
+        return
+    ledger = Ledger(db,TENANT,"NTR-CYCLE")
+    with ledger.batch():
+        for r in db.execute("""select * from ops.feed_move where org_id=%s and farm_id=%s
+                               and kind='issue'""",ledger.scope):
+            day,shed,item = str(r["day"]),r["shed"],r["item"]
+            if (r["source_id"]==f"issue:{day}:{shed}" and r["flock"]==p["flock"]
+                    and expected.get((day,shed,item))==-r["kg"]):
+                ledger.post("issue_evidence",["source_id","item"],source_id=r["source_id"],
+                            item=item,basis="simulated_direct")
+
+
+def setup(seed, bags=False):
     if seed:
         initialize()
     start()
@@ -166,6 +204,7 @@ def setup(seed):
         provision()
     with psycopg.connect(**connection("postgres")) as admin:
         admin.execute("select pg_advisory_lock(hashtext('farm_dev_setup'))")
+        backup_before_bags(admin)
         migrate(admin)
         dsn = connection(TENANT)
         record = admin.execute("select parameters from dev_admin.dataset where farm_id='NTR-CYCLE'").fetchone()
@@ -181,10 +220,34 @@ def setup(seed):
                               (json.dumps(p),))
             else:
                 print("Keeping the existing DEV cycle.", flush=True)
+        if record and record["parameters"]==scenario():
+            with psycopg.connect(**dsn) as db:
+                mark_simulated_direct(db,record["parameters"])
+        if bags:
+            from .bag_cycle import paired
+            if not record or record["parameters"]!=scenario():
+                raise SystemExit("Run db setup for the default DEV cycle before adding the comparison.")
+            with psycopg.connect(**dsn) as db, db.transaction():
+                present = db.execute("""select farm_id from ops.farm where org_id=%s and
+                    farm_id in ('NTR-BAGS-HIDDEN','NTR-BAGS-VISIBLE')""",(TENANT,)).fetchall()
+                if not present:
+                    paired(db)
+                elif len(present)!=2:
+                    raise SystemExit("Partial bagged history found. Preserving existing records for review.")
+                else:
+                    # Register the unused fourth layer location on earlier comparison loads too.
+                    for r in present:
+                        ledger = Ledger(db,TENANT,r["farm_id"])
+                        with ledger.batch():
+                            ledger.post("shed",["shed"],shed="S5")
         admin.execute("analyze")
         with tempfile.TemporaryDirectory(prefix="farm-dbt-") as work:
             build("dev", dsn, work=work)
     check()
+    if bags:
+        from .bag_cycle import compare
+        with psycopg.connect(**connection(READER)) as db:
+            compare(db)
 
 
 def check():
@@ -214,10 +277,10 @@ def check():
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["setup", "start", "status", "build", "check", "stop", "copy-password"])
+    parser.add_argument("command", choices=["setup","start","status","build","bags","check","stop","copy-password"])
     command = parser.parse_args().command
-    if command in ("setup", "build"):
-        setup(command == "setup")
+    if command in ("setup", "build", "bags"):
+        setup(command == "setup", bags=command=="bags")
     elif command == "start":
         start()
         print(f"DEV is running on {HOST}:{PORT}.")

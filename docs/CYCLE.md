@@ -1,5 +1,7 @@
 # Full-cycle synthetic dataset
 
+For the Phase 3.1 comparison use `./run cycle --bagged`. [The bagged feed guide](BAGGED_FEED.md) describes the two alternative workflows, hidden readings and provisional charges. This page describes the unchanged Phase 3 fixture.
+
 Run `./run cycle` from the prepared checkout. Start with `output/cycle-20271223/daily.csv`. The ZIP in `output/` contains the same CSVs, source events and parameters. The cycle uses a fresh local database and does not read either acceptance case. All values are invented. Use this history to test reconciliation and exception handling.
 
 ## Scenario

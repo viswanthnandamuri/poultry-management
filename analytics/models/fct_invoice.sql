@@ -1,8 +1,9 @@
 with cost as materialized (
     select org_id, farm_id, source_id as invoice_id,
-           sum(assigned_paise) as sold_paise,
+           case when count(assigned_paise)=count(*) then sum(assigned_paise) end as sold_paise,
            sum(case when laid_day < day then eggs else 0 end) as prior_day_eggs,
-           sum(case when laid_day < day then assigned_paise else 0 end) as prior_paise
+           case when not bool_or(laid_day<day and assigned_paise is null)
+                then sum(case when laid_day < day then assigned_paise else 0 end) end as prior_paise
     from {{ ref('fct_fifo') }} where kind = 'sale'
     group by org_id, farm_id, source_id
 )
