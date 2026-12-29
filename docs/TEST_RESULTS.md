@@ -1,5 +1,11 @@
 # Verification record
 
+## Batch identifier compatibility
+
+**2026-12-29 · Documentation review.** Exercised the existing `farm.bags.submit` path in a disposable `farm.local.sandbox("dev")` using the [worked example](BATCH_BARCODES.md#worked-example). The two runs drew from the same two ingredient lots. The two-lot transfer posted four distinct legs. Its identical retry kept the shed at 52.5 kg. The second trip posted two more legs, bringing S2 to 60 kg. Both transfers conserved value. Changing the second trip under the same ID was rejected. Attempting 25 + 26 kg against 50.5 kg left the balances unchanged. Use remained unknown and the basis was `delivery_proxy`.
+
+The check used manual event records only. Scanner operation, label printing and concurrent device submissions remain future checks. No pipeline changes or full regression rerun were needed for this documentation update.
+
 ## Phase 3.1 bagged feed
 
 **2026-12-29 · Seed 20271223.** Reference values are confined to the tests and this evidence. The original two acceptance cases and full cycle remained independent. All five requested groups ran against actual PostgreSQL records and reporting views.

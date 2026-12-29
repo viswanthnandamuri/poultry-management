@@ -6,6 +6,8 @@ Layer farm in NTR district, Andhra Pradesh. Run two independent acceptance examp
 
 ## Phase 3.1 · Bagged feed
 
+The [future barcode workflow](docs/BATCH_BARCODES.md) describes reusable lot and shed identifiers, partial withdrawals and the rules that manual entry and scanning will share.
+
 Read [the feed walkthrough and recovery steps](docs/BAGGED_FEED.md). The [DBeaver worksheet](sql/03_bagged_feed.sql) checks S2 over two days and traces the egg cost to three ingredient lots. Select one `farm_id` at a time. `NTR-CYCLE` remains the original history. `NTR-BAGS-HIDDEN` and `NTR-BAGS-VISIBLE` are alternative simulations of the same farm.
 
 ```sh

@@ -1,5 +1,9 @@
 # Resume here
 
+## Future enhancement recorded · 2026-12-29
+
+[Batch barcodes](docs/BATCH_BARCODES.md) and [ADR 013](DECISIONS.md) capture the owner's preference for reusable lot and permanent shed codes, unique movement IDs and a shared manual and scan posting path. A disposable DEV check with `.dev/bin/python` verified two raw lots, two manufactured batches, a retry, a second trip and rejection of excess stock. [Results](docs/TEST_RESULTS.md#batch-identifier-compatibility). No schema, application or saved data changes. Scanning, printing, hardware and serialization remain deferred. Resume the Phase 3.1 manual review below.
+
 ## Phase 3.1 verified locally · 2026-12-29
 
 **Stop at manual review. Phase 4 has not started.** [Feed guide](docs/BAGGED_FEED.md) · [Two validation queries](sql/03_bagged_feed.sql) · [Evidence](docs/TEST_RESULTS.md#phase-31-bagged-feed) · [Decisions](DECISIONS.md).

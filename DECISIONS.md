@@ -83,3 +83,9 @@ Prefer a valued meter reading, then a reconciled disappearance, then a logged or
 ### ADR 012 · Experiment isolation and recovery · Accepted for local development
 
 Keep `NTR-CYCLE` and its original exports. Add independent `NTR-BAGS-HIDDEN` and `NTR-BAGS-VISIBLE` histories under the same synthetic organization for manual comparison. This extends ADR 009. The separate keys make the cost effect reproducible but require explicit filtering everywhere. The last three laying days change while the rearing pool and commercial records remain comparable. Save a private PostgreSQL dump before the first upgrade and test restoration on a temporary cluster. No production migration or deployment is authorized.
+
+### ADR 013 · Batch barcodes and permanent shed identifiers · 2026-12-29
+
+**Owner preference confirmed for future development. Implementation deferred.** Use reusable lot identifiers for raw purchases and finished batches. Print as many copies of one batch label as needed. A permanent shed code follows the building across flocks. Each real operation gets its own transaction ID and each movement leg remains unique. A retry reuses the original submission.
+
+Manual entry and scanning will share the same posting, stock, valuation and cost rules. This preserves partial withdrawals and prevents retries from duplicating stock or cost. Batch labels keep handling simple but cannot identify the path of a particular bag. Revisit serialization only if a specific need justifies the extra work. See the [workflow and compatibility review](docs/BATCH_BARCODES.md). No barcode format, equipment or integration has been selected.

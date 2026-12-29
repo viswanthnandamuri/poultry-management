@@ -84,9 +84,9 @@ No basis receives a numerical confidence percentage. The records cannot justify 
 
 ## Practical phone workflow
 
-The following labels are draft translations for field review. No application or scanning device is needed. Start with a paper or phone register using the same fields for the owner and trained staff.
+The following labels are draft translations for field review. Start with a paper or phone register using the same fields for the owner and trained staff. [Batch barcodes and permanent shed labels](BATCH_BARCODES.md) are a future enhancement. Manual entry uses the same lot and shed identifiers today.
 
-1. Preselect **Shed / షెడ్** and confirm date, time, origin and responsible person. Select the item and a recent **Lot / లాట్** or scan the shared sticker once. Print the code, item, date and net kg on each bag. Example sticker `M-042 · Complete feed · 28 Apr 2028 · 50 kg`.
+1. Preselect **Shed / షెడ్** and confirm date, time, origin and responsible person. Select the item and a recent **Lot / లాట్** or type its code. Use the same readable lot code on each bag in a batch. Example sticker `M-042 · Complete feed · 28 Apr 2028 · 50 kg`.
 2. Show one large **Bags / బస్తాలు** field and the kg per bag for this pack group. Record weighed or declared basis. Use **Add lot / మరో లాట్ జోడించండి** for another lot or size. Enter partial contents as **Loose kg / విడి కిలోలు**. An opened bag contributes only its remaining loose weight.
 3. Review the single kg total and destination before **Confirm / నిర్ధారించండి**. Save a unique submission ID. A retry reuses it. A second genuine trip gets a new ID even when the sticker is identical.
 4. Record **Loaded / హాపర్‌లో వేసిన మేత** separately if someone witnessed it. At the quick close record remaining full bags by lot and size, plus loose kg. Explicitly confirm **All bags used / బస్తాలన్నీ వాడాం** only after checking. This confirms bag stock is zero. Check the hopper separately.
