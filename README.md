@@ -4,6 +4,17 @@ Layer farm in NTR district, Andhra Pradesh. Run two independent acceptance examp
 
 **Resuming from a phone?** Start at [PROGRESS.md](PROGRESS.md). See the [operating rules and diagram](docs/BUSINESS_RULES.md), [decisions](DECISIONS.md) and [verified numbers](docs/TEST_RESULTS.md).
 
+## Phase 5 · Farm analytics
+
+Start with [the first three DBeaver queries](docs/PHASE_5.md#start-with-three-queries) and [the worksheet](sql/05_analytics.sql). Select one farm and one period type. Review the [model contracts](analytics/models/analytics.yml) and [test evidence](docs/TEST_RESULTS.md#phase-5-analytics).
+
+```sh
+./run reconcile --saved
+.dev/bin/python -m tests.verify_phase5
+```
+
+Both commands use the local reader. The existing reconciliation now checks every farm and shed period, agreement, receipt, calendar and buyer-day against source calculations. To reproduce two builds on one disposable database, use `.dev/bin/python -m tests.verify_phase5 --target dev` or `--target qa`. For the second seed, run `./run reconcile --seed 42 --target qa` followed by `.dev/bin/python -m tests.verify_phase5 --check-seed-42`.
+
 ## Phase 4 · Reconciliation
 
 Start with the [worked comparison and recovery guide](docs/PHASE_4.md), [eight read-only DBeaver queries](sql/04_reconciliation.sql) and [test evidence](docs/TEST_RESULTS.md#phase-4-reconciliation). Each run audits the original history first, then each bagged alternative separately.
@@ -33,6 +44,8 @@ Read [the feed walkthrough and recovery steps](docs/BAGGED_FEED.md). The [DBeave
 The first command runs a disposable comparison. The second upgrades the saved synthetic DEV database and adds the comparison histories if absent. The third verifies the worksheet as the reader. On a fresh checkout complete `./run db setup` before using `./run db bags`.
 
 ## Browse the persistent DEV database
+
+Find a table or view in the [three-column quick reference](docs/DATABASE_QUICK_REFERENCE.md). Each name links to the full explanation.
 
 Start with the [farm database in plain English](docs/DATABASE_GUIDE.md). It explains every table and view, what each row represents and how to follow a buyer's terms through to profit and payment. Try the [five read-only queries](sql/02_agreement_to_profit.sql) alongside it.
 

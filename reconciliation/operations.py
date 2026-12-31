@@ -164,6 +164,8 @@ def operations(a):
             adj=exp[k]["adjustment"]
             feed=ch["cost_paise"]
             delta=feed-ch["first_paise"]
+            a.feed_days[k]=dict(ch,stage=c["phase"],birds=b,base=base,adjustment=adj,
+                                release=allocation[k] if laying else 0)
             x.update(expense=base+adj,original=base,adjustment_cost=adj,estimated=exp[k]["estimate"],
                      selected=feed,selected_kg=ch["cost_kg"],revision_cost=delta,provisional=int(ch["provisional"]),
                      birds_fed=b,unknown=int(ch["used_kg"] is None),used=ch["used_paise"] or 0,used_kg=ch["used_kg"] or 0)

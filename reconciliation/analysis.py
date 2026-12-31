@@ -20,13 +20,19 @@ def periods(a):
     raise ValueError("Two adjacent complete laying months required")
 
 
+def ratio(numerator,denominator):
+    return D(numerator)/denominator if denominator and numerator is not None else None
+
+
 def month(a,rows):
     start,end=rows[0]["day"],rows[-1]["day"]
     groups=defaultdict(Counter)
     for sale in a.sales:
         if start<=sale["day"]<=end:
             groups[sale["buyer"],sale["grade"]].update(eggs=sale["eggs"],paise=sale["eggs"]*sale["price_paise_per_egg"])
-    result={k:sum(r[k] for r in rows) for k in ("sold_eggs","sales_inr","gross_profit_inr","prior_day_eggs",
+    result={k:sum(r[k] for r in rows) if all(r.get(k,0) is not None for r in rows)
+            and (k not in ("birds_fed","all_eggs","commercial_eggs","selected_kg") or all(k in r for r in rows)) else None
+            for k in ("sold_eggs","sales_inr","gross_profit_inr","prior_day_eggs",
         "prior_day_cost_inr","all_eggs","large_eggs","commercial_eggs","birds_fed","selected_kg","selected_lay_feed_inr",
         "provisional_sheds","cash_inr","bank_inr","production_cost_inr")}
     amounts=Counter()
@@ -37,10 +43,14 @@ def month(a,rows):
     opening=next(r["receivable_inr"] for r in a.daily if r["day"]==start-timedelta(days=1))
     result.update(start=start,end=end,days=len(rows),closing_ar_inr=rows[-1]["receivable_inr"],opening_ar_inr=opening,
         direct_kg_by_item=amounts,collections_inr=amt,
-        commercial_per_bird_day=D(result["commercial_eggs"])/result["birds_fed"],
-        commercial_share=D(result["commercial_eggs"])/result["all_eggs"],
-        large_share_of_commercial=D(result["large_eggs"])/result["commercial_eggs"],
-        effective_feed_inr_per_kg=result["selected_lay_feed_inr"]/result["selected_kg"])
+        commercial_per_bird_day=ratio(result["commercial_eggs"],result["birds_fed"]),
+        commercial_share=ratio(result["commercial_eggs"],result["all_eggs"]),
+        production_inr_per_commercial_egg=ratio(result["production_cost_inr"],result["commercial_eggs"]),
+        large_share_of_commercial=ratio(result["large_eggs"],result["commercial_eggs"]),
+        effective_feed_inr_per_kg=ratio(result["selected_lay_feed_inr"],result["selected_kg"]))
+    missing=[key for key in ("birds_fed","all_eggs","commercial_eggs","selected_kg") if not result[key]]
+    if missing:
+        result["zero_or_missing_denominators"]=missing
     loc=dict(interval=f"{start}/{end}")
     a.eq("PERIOD",opening+result["sales_inr"]-amt,result["closing_ar_inr"],loc,"closing_ar_inr","invoice and value dates")
     a.eq("PERIOD",result["selected_kg"],sum(amounts.values()),loc,"direct_kg","ops.feed_move")

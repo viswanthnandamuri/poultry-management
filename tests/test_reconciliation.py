@@ -67,7 +67,85 @@ class ReconciliationTests(unittest.TestCase):
         self.assertTrue(farm["feed_incomplete"])
         for field in ("consumed_kg","feed_used_inr","production_cost_inr","selected_lay_feed_inr"):
             self.assertIsNone(farm[field])
+        monthly=next(r for r in data["mart_farm_period"] if r["period_type"]=="month")
+        self.assertEqual((monthly["absent_shed_days"],monthly["absent_days"]),(1,1))
+        self.assertIsNone(monthly["cost_per_commercial_egg_inr"])
+        self.assertFalse(monthly["is_complete"])
+        self.assertGreater(monthly["covered_inr_per_kg"],0)
         self.check_signal(data,"FEED","required charge")
+
+    def test_clean_counts_need_no_adjustment_key(self):
+        data=deepcopy(self.data)
+        chosen=[r for r in data["mart_feed_stock_daily"] if r["item"]=="ready"
+                and r["observation_day"] is None][:2]
+        self.assertEqual(len(chosen),2)
+        for n,r in enumerate(chosen):
+            data["feed_count"].append(dict(source_id=f"check-{n}",day=r["day"],item=r["item"],
+                store_id=r["store_id"],book_kg=r["closing_kg"],observed_kg=r["closing_kg"],correction_id=None))
+            r.update(observed_today_kg=r["closing_kg"],observed_variance_kg=0)
+        for n,r in enumerate(data["fct_stock"][:2]):
+            data["egg_count"].append(dict(source_id=f"egg-check-{n}",day=r["day"],grade=r["grade"],
+                book=r["closing_eggs"],observed=r["closing_eggs"],correction_id=None))
+        audit=reconcile(Audit(TENANT,self.farm,data))
+        self.assertFalse(audit.errors,[r for r in audit.issues if r["severity"]=="ERROR"][:2])
+
+    def test_month_without_commercial_output(self):
+        from reconciliation.analysis import month
+        from datetime import date
+        from decimal import Decimal
+        audit=Audit(TENANT,"MONTH-CHECK",{"feed_move":[]})
+        audit.daily=[dict(day=date(2027,4,30),receivable_inr=Decimal(0))]
+        row=Counter(day=date(2027,5,1),birds_fed=100,all_eggs=2,commercial_eggs=0)
+        result,_=month(audit,[row])
+        self.assertEqual(result["commercial_share"],0)
+        self.assertIsNone(result["large_share_of_commercial"])
+        self.assertIsNone(result["effective_feed_inr_per_kg"])
+        self.assertEqual(result["zero_or_missing_denominators"],["commercial_eggs","selected_kg"])
+        row.update(production_cost_inr=75,sales_inr=15,receivable_inr=15)
+        row["selected_kg"]=None
+        result,_=month(audit,[row])
+        self.assertEqual((result["production_cost_inr"],result["sales_inr"]),(75,15))
+        self.assertIsNone(result["production_inr_per_commercial_egg"])
+        self.assertIsNone(result["effective_feed_inr_per_kg"])
+
+    def test_duplicate_counts_and_unlinked_corrections(self):
+        for name,rule,field in (("feed_count","STOCK","correction movement"),("egg_count","EGG","correction")):
+            with self.subTest(source=name):
+                data=deepcopy(self.data)
+                data[name].append(data[name][0].copy())
+                self.check_signal(data,"GRAIN","duplicate")
+                data[name][-1]["source_id"]="another-check"
+                self.check_signal(data,"GRAIN","duplicate correction")
+                data[name][-1]["correction_id"]="no-such-movement"
+                self.check_signal(data,rule,field)
+                data[name][-1]["correction_id"]=None
+                self.check_signal(data,rule,"uncorrected_kg" if name=="feed_count" else "uncorrected count")
+
+    def test_conflicting_counts_are_visible_in_audit(self):
+        data=deepcopy(self.data)
+        r=data["feed_count"][0]
+        data["feed_count"].append(dict(r,source_id="recount",observed_kg=r["book_kg"],correction_id=None))
+        a=reconcile(Audit(TENANT,self.farm,data))
+        self.assertTrue(any(i["rule"]=="COUNT_CONFLICT" and "recount" in i["source"] for i in a.issues))
+
+    def test_weighted_rates_and_bad_period_cutoff(self):
+        from reconciliation.analytics import rate
+        days=[r for r in self.data["mart_farm_period"] if r["period_type"]=="day" and r["laying_days"]]
+        month=next(r for r in self.data["mart_farm_period"] if r["period_type"]=="month")
+        self.assertTrue(month["is_partial"])
+        self.assertEqual(month["cost_per_commercial_egg_inr"],rate(sum(r["production_cost_inr"] for r in days),
+                                                                  sum(r["commercial_eggs"] for r in days)))
+        self.assertNotEqual(month["cost_per_commercial_egg_inr"],
+                            rate(sum(r["cost_per_commercial_egg_inr"] for r in days),len(days)))
+        data=deepcopy(self.data)
+        data["mart_farm_period"][0]["closing_feed_kg"]+=1
+        self.check_signal(data,"FARM_PERIOD","closing_feed_kg")
+        data=deepcopy(self.data)
+        data["mart_shed_period"][0]["bird_days"]+=1
+        self.check_signal(data,"SHED_PERIOD","bird_days")
+        data=deepcopy(self.data)
+        data["mart_buyer_daily"][0]["overdue_inr"]+=1
+        self.check_signal(data,"BUYER_DAY","overdue_inr")
 
     def test_duplicate_join(self):
         data=deepcopy(self.data)

@@ -1,10 +1,12 @@
 # The farm database in plain English
 
+**[Browse every table and view in three columns](DATABASE_QUICK_REFERENCE.md)** to find the business question each one answers and what one row means.
+
 Start with **one sale**. A buyer collects eggs, the farm sends a bill, and the buyer pays later. You can follow all three events in DBeaver. You can also find what those eggs cost the farm.
 
 Phase 3.1 adds [six tables and five views for bagged feed](#phase-31-feed-records) to the original 26 tables and 19 views. For every earlier example and row count, **filter to `farm_id = 'NTR-CYCLE'`** in `layer_dev`. The original synthetic cycle uses seed `20271223` and runs January 1, 2027 to May 14, 2028. Comparison histories repeat the same business events. The two short acceptance cases live separately.
 
-Phase 4 adds two views. Start with [the shed and stock walkthrough](PHASE_4.md) or open [the worksheet](../sql/04_reconciliation.sql).
+Phase 4 adds two views for [shed and stock checks](PHASE_4.md). Phase 5 adds [seven views for reporting](#phase-5-reports). Try the [analytics worksheet](../sql/05_analytics.sql).
 
 ## Find your starting point
 
@@ -12,6 +14,8 @@ Double-click **Open Poultry DEV.command**. In DBeaver, expand **Poultry Farm DEV
 
 | I want to know… | Open this first | Read here |
 |---|---|---|
+| What changed last month? | `report.mart_farm_period` | [Review three queries](PHASE_5.md#start-with-three-queries) |
+| Which bills were overdue then? | `report.mart_buyer_daily` | [Follow the money](PHASE_5.md#follow-the-money) |
 | How much feed did the birds use? | `report.mart_feed_shed_daily` | [Feeding days](#phase-4-feed-reports) |
 | What stock was left on a date? | `report.mart_feed_stock_daily` | [Inventory](#phase-4-feed-reports) |
 | How did we decide the price? Did the buyer pay? | `ops.agreement` | [One sale](#one-sale-from-price-to-payment) · [Tables](#sales-and-payments) |
@@ -53,7 +57,7 @@ Queries 2 and 4 also show a walk-in sale, `C-2027-07-05`. It has no agreement. I
 
 ## How to read the database
 
-A **table** stores records. A **view** runs a saved calculation or lookup when you open it. In this database, `ops` holds 32 tables and 3 working views. The 23 `report` views reuse those records. Seeing the same sale in both places is normal. Count it once.
+A **table** stores records. A **view** runs a saved calculation or lookup when you open it. In this database, `ops` holds 32 tables and 3 working views. The 30 `report` views reuse those records. Seeing the same sale in both places is normal. Count it once.
 
 | Word | Everyday meaning | Farm example |
 |---|---|---|
@@ -509,7 +513,7 @@ For other days, start with **opening egg value + production cost**. Check that i
 
 ### Behind the scenes
 
-Two setup tables are outside the reader's 56 farm objects. `dev_admin.migration` records each applied database change and its file checksum. `dev_admin.dataset` records the baseline scenario. They help keep the local database reproducible. Neither contributes a business measure.
+The reader can open 32 farm tables and 33 views. Two additional tables are for database maintenance. `dev_admin.migration` records each applied database change and its file checksum. `dev_admin.dataset` records the baseline scenario. They help keep the local database reproducible. Neither contributes a business measure.
 
 ## Phase 3.1 feed records
 
@@ -574,3 +578,37 @@ Match the five keys and `revision` to `report.fct_feed_lot_day` to inspect `lot_
 **View · Daily inventory snapshot.** One organization, farm, date, store, item and valuation group. Opening plus signed change equals closing in both kg and INR. Follow `report.fct_feed_ledger` for movements and `report.fct_feed_carry` for bagged value. A traced group identifies a lot. `@average` keeps a pool intact and `@legacy` identifies the original item account.
 
 Filter to one closing day. A balance of 197 kg yesterday and 197 kg today is still 197 kg. Check `last_movement_day`, `observation_day` and `observed_variance_kg`. A count taken before an adjustment preserves the original discrepancy. `unresolved_book_kg` marks equipment whose book balance lacks a matching observation. Check it physically before treating it as usable stock.
+
+Phase 5 also shows `count_ids` and `observation_conflict`. Two staff members who count the same 100 kg do not create another 100 kg. If readings disagree, confirm them using the IDs before accepting a physical balance.
+
+## Phase 5 reports
+
+Keep `org_id` and `farm_id` together in every join. Choose one farm at a time. When selecting a period, choose only one of `day`, `week` and `month`. [Relationship diagram](PHASE_5.md#relationships)
+
+### `report.dim_farm_date` — Which dates belong to this week or month?
+
+**View · Date dimension.** One local day per farm, including gaps between events. Use `day` for the date you mean, such as pickup or payment. Week starts Monday. A bill can be due in the future. A calendar row alone does not prove the farm reported that day. Check `is_cycle_day`, `partial_week` and `partial_month`.
+
+### `report.dim_buyer_terms` — Which deal applied to this pickup?
+
+**View · Agreement dimension.** One version per agreement ID from `ops.agreement`. Join `ops.dispatch.agreement_id` to see the buyer, grade, discount in paise and credit days. The first date is included and the end date excluded. `has_overlap` warns about competing versions. A later rate leaves the price on the original invoice intact.
+
+### `report.fct_receipt_allocation` — Which bill did this payment cover?
+
+**View · Allocation fact.** One receipt ID and one invoice ID. The same receipt may appear on three rows if it paid three bills. Sum `applied_inr` to find the value applied to each invoice. `pickup_day` tells you when eggs left, `due_day` when payment was due and `value_day` when the money counts.
+
+### `report.fct_receipt_balance` — Has the whole deposit been explained?
+
+**View · Receipt fact.** One receipt ID, linked to `ops.receipt.source_id`. The deposit less all applications leaves `unapplied_inr`. A nonzero result needs checking. Count the full amount once here, even when multiple allocation rows carry the same ID.
+
+### `report.mart_buyer_daily` — How much did a buyer owe on a particular evening?
+
+**View · Daily balance and flow fact.** One buyer per day from first activity to the farm cutoff. Opening plus sales less cash and bank allocations gives closing debt. Current plus overdue amounts equal this close. July 31 has eight open wholesale invoices. Choose a single day to total outstanding money. Use statement 4 to see the invoices as they stood then.
+
+### `report.mart_farm_period` — How did a day, week or month perform?
+
+**View · Farm period fact.** One period type and start date per farm. Use `period_end` for the calendar end and `cutoff_day` for the last actual date. Sales, receipts, costs and quantities moved are flows. Closing birds, stock and debt are balances. Add flows between disjoint periods and use one closing snapshot. `is_partial` concerns dates. `is_complete` also checks evidence. A partial result can still contain real sales.
+
+### `report.mart_shed_period` — Why did the cost of one egg change?
+
+**View · Shed period fact.** One period, shed, flock and stage. Keep rearing separate from laying. Link to `report.mart_feed_shed_daily` and `report.fct_shed_cost` by shed, flock and covered dates. Divide summed cost by matching egg output to calculate a combined rate. An unsupported feeding day leaves consumption unknown. Sold eggs came from the pooled store, so a shed cannot claim the actual profit on an invoice.

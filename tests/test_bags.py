@@ -301,6 +301,8 @@ class BagTests(unittest.TestCase):
         final, = self.rows("report.fct_cost_pool")
         self.assertEqual((final["original_paise"],final["feed_revision_paise"],final["cost_paise"]),
                          (2970000,-320000,2650000))
+        monthly, = self.rows("report.mart_shed_period","and period_type='month'")
+        self.assertEqual((monthly["feed_revision_inr"],monthly["production_cost_inr"]),(-3200,26500))
 
     def test_delivery_proxy_withdrawn_on_later_logged_load(self):
         self.post(*supply())

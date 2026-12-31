@@ -27,6 +27,10 @@ RULES = {
     "BALANCE": "Follow the buyer through final settlement.",
     "PROFIT": "Separate egg margin, losses and spent hens.",
     "PERIOD": "Compare summed flows and last balances over the same dates.",
+    "FARM_PERIOD": "Inspect the source daily close, income, outflows and cutoff for this farm.",
+    "SHED_PERIOD": "Inspect the bird positions, charge basis, releases and collections in this interval.",
+    "BUYER_DAY": "Check invoice due dates and only allocations through the selected value date.",
+    "CALENDAR": "Compare each local business date against the operating and payment window.",
     "BAG_PAIR": "Inspect the two legs of this transfer or load.",
     "LOT": "Trace receipt, run and possible origins without dividing mixed stock.",
     "EVIDENCE": "Compare the raw observation and movement against the approved revision.",
@@ -36,9 +40,10 @@ RULES = {
     "EQUIPMENT": "Inspect the equipment account. Its book kg have no verified closing measurement.",
     "RESIDUAL": "Review the last order and physical condition before deciding on this balance.",
     "SHORTAGE": "Review the recorded count and the linked adjustment separately from use.",
+    "COUNT_CONFLICT": "Check every count ID for this store and item before accepting a physical quantity.",
     "MISSING": "Resolve missing or unpriced evidence before relying on the period."
 }
-OPTIONAL = {"DELIVERY_ONLY","LOAD_ONLY","EQUIPMENT","RESIDUAL","SHORTAGE","MISSING"}
+OPTIONAL = {"DELIVERY_ONLY","LOAD_ONLY","EQUIPMENT","RESIDUAL","SHORTAGE","MISSING","COUNT_CONFLICT"}
 BAG = {"BAG_PAIR","LOT","EVIDENCE","REVISION"}
 
 
@@ -78,6 +83,8 @@ class Audit:
         self.attempts,self.errors,self.reviews = Counter(),Counter(),Counter()
         self.issues, self.daily, self.sales = [],[],[]
         self.totals = {}
+        self.unresolved_kg,self.unresolved_stores=Counter(),Counter()
+        self.feed_days={}
         self.cache = {}
 
     def eq(self,rule,expected,actual,where,field,source,units=None,severity="ERROR"):

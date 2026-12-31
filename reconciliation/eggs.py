@@ -65,7 +65,18 @@ def eggs(a,calendar,days,sales):
     details=group(a.data["collection_line"],"source_id")
     dispatch=group(a.data["dispatch"])
     other=group(a.data["disposition"])
-    counted=a.index("egg_count","correction_id")
+    # Only counts linked to a loss can be matched to a disposition.
+    counted={}
+    for r in a.index("egg_count","source_id").values():
+        if r["correction_id"] is None:
+            a.eq("EGG",r["book"],r["observed"],r,"uncorrected count",r["source_id"])
+        else:
+            key=r["correction_id"]
+            a.eq("GRAIN",False,key in counted,r,"duplicate correction",r["source_id"])
+            counted[key]=r
+    losses={r["source_id"] for r in a.data["disposition"] if r["reason"]=="stock_loss"}
+    for key in counted.keys()-losses:
+        a.eq("EGG","stock_loss",None,counted[key],"correction",key)
     shed_rows=a.index("mart_feed_shed_daily",SHED)
     releases=group(a.data["flock_release"])
     on_hand,values=Counter(),Counter()

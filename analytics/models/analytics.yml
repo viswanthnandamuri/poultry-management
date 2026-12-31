@@ -1,0 +1,121 @@
+version: 2
+models:
+  - name: dim_farm_date
+    description: >
+      One Asia/Kolkata business day per org_id, farm_id, day, filling gaps from earliest
+      to latest stored business date. Quote, service bounds and due dates extend the spine.
+      They cannot independently extend the observed buyer cutoff. Underlying farm timezone
+      and currency come from ops.farm. No quantities are additive here.
+    columns:
+      - {name: day, description: "Local date for operations, pickup, quotation, due date or bank value."}
+      - {name: is_cycle_day, description: "True for a recorded cycle date, including exit and settlement."}
+      - {name: last_observed_day, description: "Last operating, posting or receipt date, independent of future terms."}
+      - {name: week_start, description: "Monday of iso_week in iso_year. Sunday is week_end."}
+      - {name: month_start, description: "First local calendar day. month_end includes leap days."}
+      - {name: partial_week, description: "Fewer than seven covered dates. Without a cycle use the observed interval."}
+      - {name: partial_month, description: "Fewer covered dates than the calendar month requires."}
+  - name: dim_buyer_terms
+    description: >
+      One ops.agreement version per org_id, farm_id, agreement_id. Buyer and grade describe
+      the eligible sale. Use the version posted with dispatch, even when two periods overlap.
+    columns:
+      - {name: valid_from, description: "Inclusive pickup-day boundary."}
+      - {name: valid_to, description: "Exclusive boundary. Null means open-ended."}
+      - {name: discount_paise, description: "Paise per egg deducted from the normalized quote."}
+      - {name: credit_days, description: "Calendar days from pickup to due date."}
+      - {name: has_overlap, description: "Another version for this buyer and grade intersects the interval. Review both IDs."}
+  - name: fct_receipt_allocation
+    description: >
+      One org_id, farm_id, receipt_id, invoice_id. Join to the original pickup, due date,
+      agreement and buyer via dispatch and invoice. Receipt method and value_day come from
+      ops.receipt. A bank deposit can pay several invoices. An invoice can have many deposits.
+    columns:
+      - {name: applied_paise, description: "Applied amount from ops.allocation in integer paise."}
+      - {name: applied_inr, description: "Same amount in INR. The only additive measure, by value date."}
+  - name: fct_receipt_balance
+    description: >
+      One org_id, farm_id, receipt_id, including unmatched deposits. Use this grain for cash
+      and bank totals by value_day and method. Never total these amounts after joining lines.
+    columns:
+      - {name: receipt_inr, description: "Whole receipt from ops.receipt, additive once per receipt."}
+      - {name: applied_inr, description: "Sum of the linked invoice allocations."}
+      - {name: unapplied_inr, description: "Receipt less allocations. Nonzero needs investigation."}
+  - name: mart_buyer_daily
+    description: >
+      One org_id, farm_id, buyer, day from first invoice or allocation through last observed day.
+      Includes quiet dates and settlement after exit. Only flows can be summed over dates.
+    columns:
+      - {name: sales_inr, description: "Invoice totals at pickup. sold_eggs and invoice_count have this same boundary."}
+      - {name: cash_applied_inr, description: "Sum applied from cash on value_day."}
+      - {name: bank_applied_inr, description: "Sum applied from bank on value_day."}
+      - {name: opening_ar_inr, description: "Previous close. Zero at inception of synthetic histories."}
+      - {name: closing_ar_inr, description: "Opening plus billed sales less applied receipts through this date."}
+      - {name: current_inr, description: "Outstanding on invoices due today or later, at close."}
+      - {name: overdue_inr, description: "Unpaid portion past due day. Never subtract a later allocation."}
+  - name: mart_farm_period
+    description: >
+      One org_id, farm_id, period_type, period_start within the cycle. Choose one history and one
+      period type before summing flows. Includes rearing, lay, exit and settlement. Day, Monday
+      week and calendar month use inclusive period_end. Ratios are rounded to six decimals after
+      summing matched inputs. Add no unit rates, balances or distinct-day counts across overlapping groups.
+      Feed coverage and mix follow mart_shed_period. Affected dates are recounted across the farm.
+    columns:
+      - {name: cutoff_day, description: "Last actual business date for all closing balances. Compare with period_end."}
+      - {name: covered_days, description: "Number of recorded cycle days. missing_calendar_days counts internal gaps."}
+      - {name: is_partial, description: "Calendar edge or gap shortens the period."}
+      - {name: is_complete, description: "Full span with no flagged evidence gaps, unresolved equipment, conflicts or incomplete costs."}
+      - {name: all_eggs, description: "All collected eggs from mart_cycle_daily. Includes rejected and gifted output."}
+      - {name: commercial_eggs, description: "Eligible at collection via dim_grade. Separate from sold volume."}
+      - {name: sold_eggs, description: "Eggs picked up per ops.dispatch on the sales date."}
+      - {name: gift_eggs, description: "Worker and family gifts from ops.disposition. reject_eggs and stock_loss_eggs are separate."}
+      - {name: production_cost_inr, description: "Current lay production from mart_cycle_daily. Includes release and expense true-ups once."}
+      - {name: release_inr, description: "Rearing cost charged in lay. remaining_pool_inr is the balance at cutoff."}
+      - {name: expense_inr, description: "All service-day expense splits, including rearing. Only lay expenses enter day production directly."}
+      - {name: cost_per_commercial_egg_inr, description: "Full lay production divided by eligible eggs. Read undefined_reason."}
+      - {name: cost_per_collected_egg_inr, description: "Same cost divided by all collected eggs."}
+      - {name: feed_inr_per_commercial_egg, description: "Selected laying feed only, divided by eligible eggs."}
+      - {name: sales_inr, description: "Posted pickup sales from fct_invoice via mart_cycle_daily."}
+      - {name: cost_of_eggs_sold_inr, description: "FIFO costs of sold eggs including older layers."}
+      - {name: gross_profit_inr, description: "Egg sales less sold cost. Excludes storage loss and spent hens."}
+      - {name: stock_loss_inr, description: "Valued egg loss from fct_fifo. Feed corrections use feed_adjustment_kg and feed_adjustment_inr."}
+      - {name: spent_hen_income_inr, description: "Separate recorded income at exit. No inference of collection."}
+      - {name: receipts_inr, description: "Cash plus bank receipts by value date, independent of invoice issue dates."}
+      - {name: receivable_inr, description: "Closing egg receivable from mart_cycle_daily. ar_change_inr is closing less opening."}
+      - {name: closing_birds, description: "Live headcount at cutoff from mart_cycle_daily. bird_change is the movement."}
+      - {name: closing_eggs, description: "Cutoff eggs after all dispositions and pickups. egg_change is the period movement."}
+      - {name: ending_egg_value_inr, description: "Egg inventory carrying value at cutoff. egg_value_change_inr is the movement."}
+      - {name: closing_feed_kg, description: "Book kg at cutoff. feed_change_kg and feed_change_inr are changes, including corrections."}
+      - {name: closing_feed_inr, description: "All feed and ingredients at book value including unresolved equipment."}
+      - {name: unresolved_equipment_kg, description: "Unverified book amount within closing kg from mart_feed_stock_daily. Physical use remains unknown."}
+      - {name: affected_days, description: "Distinct farm dates with incomplete, unexpected, provisional or unsupported shed evidence."}
+  - name: mart_shed_period
+    description: >
+      One org_id, farm_id, shed, flock, stage, period_type, period_start. Week begins Monday.
+      Sum non-overlapping shed-day flows. Retain stage and coverage. Recompute ratios across groups
+      from matching sums. Join mart_feed_shed_daily within first_day through cutoff_day and drill to
+      lot_code plus revision. Never assign pooled sale margin to a shed.
+    columns:
+      - {name: expected_shed_days, description: "Occupied opportunities from mart_feed_shed_daily. Compare observed_shed_days and absent_shed_days."}
+      - {name: unpriced_shed_days, description: "Observed without a usable charge. Absent is counted separately."}
+      - {name: provisional_shed_days, description: "Provisional charges. May overlap unknown_use_shed_days. provisional_days counts distinct dates."}
+      - {name: unknown_use_shed_days, description: "Observed without supported use. An explicit zero is known."}
+      - {name: delivered_kg, description: "Sum of reported deliveries. Null without a delivery measurement."}
+      - {name: loaded_kg, description: "Sum of reported or inferred loads. Not an equipment withdrawal."}
+      - {name: delivery_proxy_inr, description: "Subset of provisional_inr charged on delivery evidence alone."}
+      - {name: selected_kg, description: "Quantity supporting the selected charge. Null for incomplete price coverage."}
+      - {name: selected_inr_per_kg, description: "Selected INR divided by corresponding kg. Can include provisional charges."}
+      - {name: covered_inr_per_kg, description: "covered_feed_inr divided by covered_kg on priced rows only."}
+      - {name: supported_g_per_bird, description: "1000 times supported_kg divided by matching supported_bird_days."}
+      - {name: supported_kg_per_dozen, description: "12 times matched_lay_kg divided by supported_commercial_eggs."}
+      - {name: purchased_share, description: "Purchased finished-feed kg divided by identified_kg. Fraction, not percent."}
+      - {name: milled_share, description: "Milled kg divided by identified_kg. No origin split on unsupported or mixed equipment use."}
+      - {name: laying_feed_inr, description: "Only lay charges. feed_revision_inr already included."}
+      - {name: production_cost_inr, description: "Allocated laying cost from fct_shed_cost, including rearing_release_inr, original_lay_expense_inr and expense_adjustment_inr."}
+      - {name: closing_feeding_birds, description: "Last headcount at feeding before any end-of-rearing move. Never sum across dates."}
+  - name: mart_feed_stock_daily
+    description: >
+      One org_id, farm_id, day, store_id, item, valuation_group. Signed kg and INR changes are flows.
+      Take the last closing balance. Conflicting readings never change a posted movement.
+    columns:
+      - {name: count_ids, description: "All source IDs at the latest physical observation, ordered for display only."}
+      - {name: observation_conflict, description: "Latest readings disagree. Last observed quantity and variance remain unknown."}

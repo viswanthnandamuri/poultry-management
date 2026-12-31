@@ -51,6 +51,103 @@ class Acceptance(unittest.TestCase):
                 else:
                     self.assertEqual(row[key], Decimal(str(value)))
 
+    def test_buyer_payment_carry(self):
+        rows = {str(r["day"]): r for r in self.rows("report.mart_buyer_daily") if r["buyer"]=="W1"}
+        for day,closing in ((2,186700),(3,186700),(4,86700),(7,86700),(8,0)):
+            self.assertEqual(rows[f"2027-07-{day:02d}"]["closing_ar_inr"],closing)
+        self.assertEqual(rows["2027-07-03"]["sales_inr"],0)
+        self.assertEqual(rows["2027-07-04"]["bank_applied_inr"],100000)
+        self.assertEqual(sum(r["sales_inr"] for r in rows.values()),186700)
+        allocations=self.rows("report.fct_receipt_allocation")
+        self.assertEqual(sum(r["applied_paise"] for r in allocations if r["receipt_id"]=="PAY-W1"),10000000)
+        self.assertEqual(sum(r["invoice_id"]=="W1-2" for r in allocations),2)
+
+    def test_recounts_do_not_multiply_stock(self):
+        from farm.feed import Stock
+        with self.fresh.batch():
+            stock=Stock(self.fresh)
+            stock.receive(dict(id="R",item="ready",quantity=100,unit="kg",landed_inr_per_kg=30,day="2027-07-01"))
+            for number in (1,2,3):
+                stock.count(dict(id=f"C{number}",item="ready",kg=100),
+                            "2027-07-02" if number==3 else "2027-07-01")
+        rows=self.rows("report.mart_feed_stock_daily",self.fresh)
+        self.assertEqual(len(rows),2)
+        self.assertEqual(sum(r["change_kg"] for r in rows),100)
+        for r in rows:
+            self.assertEqual((r["closing_kg"],r["closing_inr"],r["observed_today_kg"]),(100,3000,100))
+        with self.fresh.batch():
+            stock.count(dict(id="C4",item="ready",kg=99),"2027-07-02")
+        rows=self.rows("report.mart_feed_stock_daily",self.fresh)
+        last=max(rows,key=lambda r:r["day"])
+        self.assertEqual(len(rows),2)
+        self.assertEqual(last["closing_kg"],100)
+        self.assertEqual(last["observation_kind"],"conflicting counts")
+        self.assertIsNone(last["observed_today_kg"])
+        self.assertTrue(last["observation_conflict"])
+        self.assertEqual(last["count_ids"],["C3","C4"])
+        self.assertEqual(min(rows,key=lambda r:r["day"])["count_ids"],["C1","C2"])
+
+    def test_due_day_is_current_and_later_payment_does_not_leak(self):
+        self.case["receipts"][-1]["day"]="2027-07-12"
+        self.fresh.load(self.case)
+        rows={r["day"].day:r for r in self.rows("report.mart_buyer_daily",self.fresh) if r["buyer"]=="W1"}
+        self.assertEqual((rows[9]["current_inr"],rows[9]["overdue_inr"]),(86700,0))
+        self.assertEqual((rows[10]["current_inr"],rows[10]["overdue_inr"]),(0,86700))
+        self.assertEqual((rows[12]["opening_ar_inr"],rows[12]["closing_ar_inr"]),(86700,0))
+        self.assertEqual(rows[2]["closing_ar_inr"],186700)
+        self.assertEqual(len([r for r in self.rows("report.mart_buyer_daily") if r["buyer"]=="W1"]),8)
+        dates={str(r["day"]):r for r in self.rows("report.dim_farm_date")}
+        self.assertEqual(max(dates),self.case["production_expenses"]["monthly_service_period"][1])
+        self.assertFalse(dates["2027-07-09"]["covered"])
+
+    def test_immutable_agreement_boundary_and_overlap(self):
+        self.case["parameters"]["agreement"]["effective_until"]="2027-07-02"
+        sale=next(s for s in self.case["sales"] if s["invoice_id"]=="W1-2")
+        self.case["sales"].remove(sale)
+        self.case["receipts"]=[]
+        self.fresh.load(self.case)
+        with self.fresh.batch():
+            self.fresh.post("agreement",["source_id"],source_id="later",buyer="W1",grade="regular",
+                effective_from="2027-07-02",credit_days=2,discount_paise=20)
+            with self.assertRaisesRegex(ValueError,"No applicable agreement"):
+                self.fresh.sale(self.case["parameters"],sale)
+            self.fresh.sale(self.case["parameters"],dict(sale,agreement_id="later"))
+        def prices():
+            return {r["invoice_id"]:r["price_paise"] for r in self.rows("ops.invoice",self.fresh)}
+        self.assertEqual((prices()["W1-1"],prices()["W1-2"]),(590,600))
+        self.assertFalse(any(t["has_overlap"] for t in self.rows("report.dim_buyer_terms",self.fresh)))
+        before=prices()
+        with self.fresh.batch():
+            self.fresh.post("agreement",["source_id"],source_id="ambiguous",buyer="W1",grade="regular",
+                effective_from="2027-07-02",credit_days=9,discount_paise=30)
+            self.fresh.quote(self.case["parameters"],"2027-07-02",999,revision=2)
+        self.assertEqual(before,prices())
+        self.assertEqual({t["agreement_id"] for t in self.rows("report.dim_buyer_terms",self.fresh)
+                          if t["has_overlap"]},{"later","ambiguous"})
+        second=next(r for r in self.rows("ops.dispatch",self.fresh) if r["source_id"]=="W1-2")
+        self.assertEqual(second["agreement_id"],"later")
+
+    def test_unapplied_receipt_is_not_a_buyer_payment(self):
+        with self.ledger.batch():
+            self.ledger.post("receipt",["source_id"],source_id="unmatched",method="bank",
+                             value_day="2027-07-03",amount_paise=500)
+        unmatched=next(r for r in self.rows("report.fct_receipt_balance") if r["receipt_id"]=="unmatched")
+        self.assertEqual((unmatched["allocations"],unmatched["unapplied_inr"]),(0,5))
+        row=next(r for r in self.rows("report.mart_buyer_daily") if r["buyer"]=="W1" and r["day"].day==3)
+        self.assertEqual(row["closing_ar_inr"],186700)
+
+    def test_date_gaps_leap_day_iso_and_partial_month(self):
+        with self.fresh.batch():
+            for day in ("2027-01-01","2028-03-01"):
+                self.fresh.quote(self.case["parameters"],day,640)
+        dates={str(r["day"]):r for r in self.rows("report.dim_farm_date",self.fresh)}
+        jan=dates["2027-01-01"]
+        self.assertEqual((jan["iso_year"],jan["iso_week"],str(jan["week_start"])),(2026,53,"2026-12-28"))
+        self.assertTrue(jan["partial_week"])
+        self.assertTrue(jan["partial_month"])
+        self.assertFalse(jan["covered"])
+        self.assertEqual(str(dates["2028-02-29"]["month_end"]),"2028-02-29")
+
     def test_acceptance(self):
         expected = json.loads(DATA.read_text(), parse_float=Decimal)[CASE]["expected"]
         daily = {str(r["day"]): r for r in self.rows("report.mart_daily")}
@@ -215,13 +312,20 @@ class Acceptance(unittest.TestCase):
         with psycopg.connect(**other_dsn) as db:
             for table in ("ops.invoice","ops.bird_event","ops.feed_move","ops.flock_release",
                           "ops.expense_split","report.fct_bird_close","report.fct_shed_cost",
-                          "report.mart_feed_shed_daily","report.mart_feed_stock_daily","report.mart_feed_period"):
+                          "report.mart_feed_shed_daily","report.mart_feed_stock_daily","report.mart_feed_period",
+                          "report.dim_farm_date","report.dim_buyer_terms",
+                          "report.fct_receipt_allocation","report.mart_buyer_daily","report.fct_receipt_balance",
+                          "report.mart_farm_period","report.mart_shed_period"):
                 self.assertEqual(db.execute(f"select * from {table}").fetchall(), [])
             self.assertEqual(db.execute("select * from report.mart_period").fetchall(), [])
             with self.assertRaises(psycopg.errors.InsufficientPrivilege):
                 demo(db).load(self.case)
             self.case["receipts"].pop()
             Ledger(db, other, self.ledger.scope[1]).load(self.case)
+            for conn,org,due in ((db,other,86700),(self.db,TENANT,0)):
+                rows=conn.execute("""select org_id,closing_ar_inr from report.mart_buyer_daily
+                    where buyer='W1' and farm_id=%s order by day desc limit 1""",(self.ledger.scope[1],)).fetchall()
+                self.assertEqual(rows,[dict(org_id=org,closing_ar_inr=due)])
             self.assertEqual(db.execute("select org_id, bank_collections_inr from report.mart_period").fetchall(),
                              [{"org_id": other, "bank_collections_inr": 100000}])
             self.assertEqual(self.db.execute("select org_id, bank_collections_inr from report.mart_period").fetchall(),
@@ -325,3 +429,7 @@ class Acceptance(unittest.TestCase):
         self.assertIsNone(period["cost_per_collected_egg_inr_6dp"])
         self.assertTrue(period["undefined_reason"])
         self.assertEqual(period["unassigned_cost_inr"],163760)
+        for row in self.rows("report.mart_shed_period",self.fresh):
+            self.assertIsNone(row["cost_per_commercial_egg_inr"])
+            self.assertIsNone(row["cost_per_collected_egg_inr"])
+            self.assertEqual(row["undefined_reason"],"No commercial eggs")

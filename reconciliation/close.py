@@ -123,4 +123,7 @@ def reconcile(a):
         eggs(a,calendar,days,sales)
         settlement(a,calendar,days,sales)
         compare(a,calendar,days)
+        if not a.errors:
+            from .analytics import verify
+            verify(a)
     return a.finish()

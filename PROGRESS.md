@@ -1,14 +1,27 @@
 # Resume here
 
-## Phase 4 · Ready for owner review · 2026-12-29
+## Phase 5 · Owner review · 2026-12-30
 
-**Stop here before Phase 5.** Owner completed Phase 3.1 and authorized Phase 4. Uncommitted work is on this Mac on `main` from `098af5d`. No push. Earlier Phase 3.1 pause and next-task notes are historical.
+**Stop before Phase 6.** The owner accepted and pushed Phase 4 at `2e3650e`. Phase 5 is local, uncommitted and unpushed. A phone session must use this Mac's checkout to see these changes.
+
+[Start with queries 1–3](docs/PHASE_5.md#start-with-three-queries) · [Analytics SQL](sql/05_analytics.sql) · [Test evidence](docs/TEST_RESULTS.md#phase-5-analytics) · [Recovery](docs/PHASE_5.md#reproduce-or-recover)
+
+- [DBeaver quick reference](docs/DATABASE_QUICK_REFERENCE.md) lists the business question and row meaning for every table and view. The saved DEV catalog has 32 farm tables, 33 views and two private setup tables.
+- Seven new report views, no migration. Saved DEV retained all 32 source fingerprints and three independent histories. Repeated counts, null correction IDs and undefined rates are covered. See ADRs 016–018.
+- Both test targets passed 74 Python tests and 15 dbt checks. Both regular and bagged cycles, Phase 3 ZIP comparison, Phase 4 regressions, Phase 5 repeated builds and independent reconciliations passed. Default seed has 500 dates. Seed 42 has 494.
+- Saved `./run db build`, `./run db check`, `./run reconcile --saved` and all five worksheets passed under the appropriate build and reader roles. Zero reconciliation errors. Review counts were 3 for direct, 11 for hidden and 5 for visible.
+- **Next phone task** — run `./run db start` only if stopped, then `./run reconcile --saved` and `.dev/bin/python -m tests.verify_phase5`. Review July's ₹5.119279 per commercial egg and ₹138,682.20 increase in receivables. Check eight open W1 invoices, including ₹234,590.33 overdue. Keep all farms separate.
+- Monday weeks and aging after due day are development choices. Confirm real credit rules, report boundaries, equipment readings and the 197 kg ready-feed residual. The April 30 delivery proxy remains provisional. Keep barcode, UI and hosting work deferred.
+
+## Phase 4 · Accepted by owner · 2026-12-29
+
+Historical review notes follow. The owner has since authorized Phase 5.
 
 [Phone review and recovery](docs/PHASE_4.md) · [DBeaver worksheet](sql/04_reconciliation.sql) · [Test evidence](docs/TEST_RESULTS.md#phase-4-reconciliation) · [ADRs 014–015](DECISIONS.md)
 
 - Saved `layer_dev` has the two new reports. All 32 source tables matched their original fingerprints. The original 500 days, 5,644,088 eggs, ₹31,708,989.01 cost and ₹1,568,270.28 egg gross profit are unchanged. The comparison histories are alternatives.
 - `./run example`, both test targets (63 Python tests, 12 dbt checks), regular and bagged cycles, ZIP verification, both reconciliation targets, seed 42 and all three saved reader verifiers passed. No outstanding reconciliation errors.
-- **Next phone task** — on the Mac run `./run db start` if stopped, then `./run reconcile --saved` and `.dev/bin/python -m tests.verify_phase4`. Open statements 2 and 5 in the Phase 4 DBeaver worksheet. Review S2's 43 kg overnight, the April 30 provisional charges, hidden book balances and the 197 kg ready-feed residual. Confirm real equipment boundaries, usable stock, reserve and order increments before changing assumptions. Keep barcode work deferred.
+- **Earlier review** — S2's 43 kg overnight, April 30 provisional charges, hidden book balances and ready-feed residual. The physical operating assumptions remain open.
 
 ## Prior review notes
 
@@ -46,7 +59,7 @@ The owner chose DBeaver for manual inspection. Use the persistent PostgreSQL DEV
 
 ## From a phone
 
-> Read AGENTS.md, PROGRESS.md and docs/PHASE_4.md. Resume the Phase 4 manual review in this checkout. Run the saved read-only reconciliation and show the review items for one farm at a time. Keep changes uncommitted and stop before Phase 5.
+> Read AGENTS.md, PROGRESS.md and docs/PHASE_5.md. Resume my Phase 5 manual review in this checkout. Run saved reconciliation and the Phase 5 reader checks. Walk me through the first three queries for NTR-CYCLE, then trace July's overdue invoices. Do not commit, push or begin Phase 6.
 
 Use this checkout. Run `./run cycle` to recreate `output/cycle-20271223.zip` and the CSVs. The first file to inspect is `daily.csv`. Local outputs are reproducible and ignored by Git. A fresh checkout needs [setup](README.md). The persistent server is local and synthetic. No production deployment, public service, frontend or paid infrastructure was added.
 

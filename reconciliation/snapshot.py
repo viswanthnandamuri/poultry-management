@@ -9,7 +9,9 @@ SOURCES={
         feed_origin issue_evidence""".split(),
  "report": """fct_feed_ledger fct_feed_carry fct_mill mart_feed_stock_daily fct_feed_lot_day
         fct_feed_daily mart_feed_shed_daily mart_feed_period fct_bird_daily fct_shed_cost fct_cost_pool
-        fct_fifo fct_invoice fct_stock mart_daily mart_cycle_daily mart_period fct_buyer_close""".split()
+        fct_fifo fct_invoice fct_stock mart_daily mart_cycle_daily mart_period fct_buyer_close
+        dim_farm_date dim_buyer_terms fct_receipt_allocation fct_receipt_balance
+        mart_buyer_daily mart_farm_period mart_shed_period""".split()
 }
 
 

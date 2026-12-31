@@ -1,6 +1,18 @@
 # Inspect the farm in DBeaver
 
+Use the [table and view quick reference](DATABASE_QUICK_REFERENCE.md) to choose a report or look up what one row means. The sections follow the folders under **Schemas**.
+
 The saved connection **Poultry Farm DEV** opens `layer_dev` on this Mac. The original cycle `NTR-CYCLE` uses seed 20271223. The 500 days run from January 1, 2027 through May 14, 2028. **Filter to a single farm ID.** The two new comparison histories repeat the same birds and sales. The two short acceptance cases remain isolated.
+
+## Review Phase 5
+
+Open [05_analytics.sql](../sql/05_analytics.sql) in the saved connection and refresh **report → Views**. Use **Execute SQL Statement** inside each numbered query. Read [the walkthrough and diagram](PHASE_5.md) for the expected rows.
+
+1. Compare June and July in `mart_farm_period`. Read one history and time scale at a time.
+2. Reconcile July sales, receipts and the increase in unpaid invoices. Check both differences equal zero.
+3. Follow July cost to `mart_shed_period`. The combined rate should equal ₹5.119279 per commercial egg.
+
+Statements 4–6 follow unpaid invoices, terms, FIFO cost and receipt allocations. Statements 7–10 show the April feed boundary, buyer settlements and exceptions. If a query takes several seconds, let it finish. Run the [saved reader checks and recovery steps](PHASE_5.md#reproduce-or-recover) from this checkout.
 
 ## Review Phase 4
 

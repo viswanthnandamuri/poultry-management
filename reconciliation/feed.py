@@ -31,7 +31,17 @@ def stock(a,calendar):
     flow,changes=defaultdict(Counter),defaultdict(Counter)
     direct=defaultdict(Counter)
     tags=a.index("issue_evidence","source_id item")
-    counts=a.index("feed_count","correction_id")
+    # Counts without a variance have no correction ID. Only corrections link to moves.
+    counts={}
+    readings=defaultdict(list)
+    for r in a.index("feed_count","source_id").values():
+        readings[r["day"],r["store_id"],r["item"],"@legacy"].append(r)
+        if r["correction_id"] is not None:
+            key=r["correction_id"],r["item"]
+            a.eq("GRAIN",False,key in counts,r,"duplicate correction",r["source_id"])
+            counts[key]=r
+        else:
+            a.eq("STOCK",r["book_kg"],r["observed_kg"],r,"uncorrected_kg",r["source_id"])
     observations={(e["day"],"@equipment:"+e["origin"]):e["payload"] for e in events.values()
                   if e["kind"]=="equipment"}
     outcomes=defaultdict(list)
@@ -64,7 +74,7 @@ def stock(a,calendar):
                     m,"ops.feed_purchase "+p["source_id"])
             flow[day].update(purchased_kg=q,purchase=v)
         if kind=="count_adjustment":
-            a.match("STOCK",counts.get(m["source_id"]),dict(book_kg=qty[k],observed_kg=qty[k]+q,
+            a.match("STOCK",counts.get((m["source_id"],item)),dict(book_kg=qty[k],observed_kg=qty[k]+q,
                     day=day,item=item,store_id=store),m,src)
             flow[day].update(feed_adjustment_kg=q,adjustment=v)
         if kind=="issue":
@@ -94,7 +104,9 @@ def stock(a,calendar):
     for pid,p in purchases.items():
         a.eq("PURCHASE",1,by_receipt[pid],p,"receipt count","ops.feed_purchase "+pid)
     a.keys("issue_evidence","source_id item",[(m["source_id"],m["item"]) for m in moves if m["kind"]=="issue"])
-    a.keys("feed_count","correction_id",[m["source_id"] for m in moves if m["kind"]=="count_adjustment"])
+    adjusted={(m["source_id"],m["item"]) for m in moves if m["kind"]=="count_adjustment"}
+    for key in counts.keys()-adjusted:
+        a.eq("STOCK","present","missing",counts[key],"correction movement",str(key))
     a.keys("fct_feed_ledger","step",[m["step"] for m in moves])
     a.keys("fct_feed_carry","step",[m["step"] for m in moves if m["event_id"]])
     a.keys("fct_mill","source_id",batches)
@@ -152,13 +164,20 @@ def stock(a,calendar):
                     if e["kind"]=="transfer" and i*stride+1<len(rows):
                         a.match("EVIDENCE",rows[i*stride+1],dict(lot_code=line["lot"],store_id=e["destination"]),m,ref)
     stock_keys=set()
+    # A count alone opens an account for reporting, with no invented movement.
+    first_count={}
+    for day,*parts in readings:
+        key=tuple(parts)
+        first_count[key]=min(day,first_count.get(key,day))
+        changes.setdefault(key,Counter())
+    stock_dates=sorted(set(calendar)|{k[0] for k in readings})
     for k,delta in changes.items():
         q=cost=0
         last=obs_day=reading=None
-        for day in calendar:
+        for day in stock_dates:
             if (day,"kg") in delta:
                 last=day
-            if not last:
+            if not last and (k not in first_count or day<first_count[k]):
                 continue
             dq,dc=delta[day,"kg"],delta[day,"amount"]
             row=stocks.get((day,*k))
@@ -174,6 +193,9 @@ def stock(a,calendar):
                     obs_day=day
                     reading=D(str(e.get("closing_kg",0)))
                 unresolved=obs_day is None or obs_day<last or reading!=q
+                if unresolved:
+                    a.unresolved_kg[day]+=q
+                    a.unresolved_stores[day]+=1
                 a.match("STOCK",row,dict(observation_day=obs_day,last_observed_kg=reading,
                     unresolved_equipment=unresolved,unresolved_book_kg=q if unresolved else None),where,"ops.feed_event "+str(k))
         if k[1]=="ready":
@@ -183,12 +205,19 @@ def stock(a,calendar):
         if k[0].startswith("@equipment:") and q and row and row["unresolved_equipment"]:
             a.review("EQUIPMENT",where,"unresolved_book_kg",q,"ops.feed_move "+str(k))
     a.keys("mart_feed_stock_daily","day store_id item valuation_group",stock_keys)
-    for r in a.data["feed_count"]:
+    for key,rows in readings.items():
+        r=rows[0]
+        ids=sorted(x["source_id"] for x in rows)
+        readings_seen={(x["book_kg"],x["observed_kg"]) for x in rows}
+        conflict=len(readings_seen)>1
         loss=r["observed_kg"]-r["book_kg"]
-        a.match("STOCK",stocks.get((r["day"],r["store_id"],r["item"],"@legacy")),
-                dict(observed_today_kg=r["observed_kg"],observed_variance_kg=loss),r,r["source_id"])
-        if loss:
-            a.review("SHORTAGE",r,"count_kg",loss,r["source_id"])
+        ref="ops.feed_count "+", ".join(ids)
+        if conflict:
+            a.review("COUNT_CONFLICT",r,"observations",readings_seen,ref,"kg")
+        elif loss:
+            a.review("SHORTAGE",r,"count_kg",loss,ref)
+        a.match("STOCK",stocks.get(key),dict(observed_today_kg=None if conflict else r["observed_kg"],
+                observed_variance_kg=None if conflict else loss,observation_conflict=conflict),r,ref)
     return flow,direct,outcomes
 
 def evidence(a,direct,outcomes,expected):

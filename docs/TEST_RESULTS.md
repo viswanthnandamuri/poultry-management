@@ -1,5 +1,66 @@
 # Verification record
 
+## Phase 5 analytics
+
+**2026-12-30 · Local synthetic data.** Began with clean `main` at reviewed `2e3650e12ad59b1b17af9607c7f44c42329b913f`. The owner accepted Phase 4. The supplied starter passed `git apply --check` and was applied once after confirming the failures below. Used no new migration and no saved dataset load. [DBeaver and recovery](PHASE_5.md) · [Model definitions](../analytics/models/analytics.yml).
+
+### Prove the three fixes
+
+An isolated DEV harness ran the three supplied regression methods against the unmodified checkout, then against the patched implementation. The same methods run in the explicit test suite.
+
+| Input | Original result · 3 s | Corrected result · 2 s |
+|---|---|---|
+| 100 kg at ₹30/kg, two clean counts and an idle-day count | Two July 1 rows at 200 kg and ₹6,000. Missing July 2. | One row per date at 100 kg and ₹3,000. Counts C1 and C2 retained. C3 and C4 disagree on July 2, preserving the book balance and leaving the reading null. |
+| Two matching feed and egg checks without corrections | Three false `GRAIN` errors | Zero. Duplicate source and correction IDs, unmatched links and uncorrected variances tested separately. Conflicts remain visible in audit. |
+| Commercial output zero and positive collected output | Decimal division undefined | Commercial share 0. Undefined rates null with reasons. The extended check preserves ₹75 cost and ₹15 sales with missing selected kg. |
+
+### Acceptance evidence
+
+All amounts below are observed on the synthetic data. Expected totals exist only in tests and documentation. `reconciliation/analytics.py` independently rebuilds dates, aging by outstanding invoice, and all farm and shed periods using the Phase 4 source-side calculation. It checks amounts, coverage, weighted ratios, period edges, snapshots and row keys. Tests changed a cutoff quantity, a shed's bird-days and an overdue amount separately. Each identified the affected reporting grain.
+
+| Default case | Expected | Actual |
+|---|---|---|
+| Dates, collected and commercial | 500 / 5,644,088 / 5,511,559 | 500 / 5,644,088 / 5,511,559 |
+| Production cost, sales, egg gross profit | ₹31,708,989.01 / ₹33,277,192.97 / ₹1,568,270.28 | ₹31,708,989.01 / ₹33,277,192.97 / ₹1,568,270.28 |
+| Egg storage loss | ₹66.32 | ₹66.32 |
+| June → July cost per commercial egg | ₹6.323803 → ₹5.119279 | ₹6.323803 → ₹5.119279 |
+| Sales increase and July closing receivable | ₹688,047.65 / ₹866,204.99 | ₹688,047.65 / ₹866,204.99 |
+| June → July egg gross profit | −₹115,695.19 → ₹479,111.22 | −₹115,695.19 → ₹479,111.22 |
+| Case B W1 on July 2, 3, 4 and 8 | ₹186,700 / ₹186,700 / ₹86,700 / ₹0 | Same. One ₹100,000 receipt covered two invoices. The second invoice received two allocations. |
+| Exit | ₹632,555.64 clears after 13 days | May 1 → May 14. Earlier balances intact. |
+| S2 April 28–29 | ₹61,738.78 each, 43 kg visible carry | Same in both histories, with hidden use unknown. |
+| April 30 delivery proxy | Two shed-days on one date, ₹58,714.29 | Same. Supported kg and grams per bird null. |
+| QA seed 42 | 494 dates and 5,649,755 collected | 494 dates and 5,649,755 collected. Last receipt May 8, seven days after exit. |
+
+The direct default history passed 313,173 comparisons across 29 exercised rules with three reviews. Hidden passed 315,930 across 36 rules with 11 reviews. Visible passed 315,988 across 34 rules with five reviews. **Zero errors in each history.** The original count shortages, ready-feed stock and unsupported equipment or delivery evidence remain review items. July detailed balances reconciled to eight open invoices, ₹631,614.66 current and ₹234,590.33 overdue. The July sales and receipt bridge had zero difference.
+
+### Run record
+
+Wall seconds on the Mac, rounded per invocation. Some independent runs overlapped. Python commands use `.dev/bin/python`. The `--target` runs create disposable clusters. The saved checks use `farm_reader`. No check combined the three alternative histories.
+
+| Command or check | Seconds | Outcome |
+|---|---:|---|
+| Before changes, `./run db status`, `./run db check`, `./run reconcile --saved` and reader source inspection | status <1, 10, 5, 3 | Running and read-only. Three histories, 32 source tables, 23 report views. |
+| `./run example` | 2 | Independent fixtures unchanged. |
+| `./run test` and `./run test --target qa` | 5 / 6 | 74 tests on each, all 62 supplied expectations retained. Each build included 30 views and 15 dbt checks. |
+| `./run cycle` and `./run cycle --target qa` | 47 / 47 | Both full regular cycles passed. |
+| `tests/verify_export.py` | <1 | 500 closes, 720 invoices, five grades. Same SHA-256 as before Phase 5, `d51e8ad2ea70bef6806dcabcb95ad138991a49486109281dfcf05df7d11edb49`. |
+| `./run cycle --bagged` with DEV and `--target qa` | 167 / 167 | Both paired comparisons passed. |
+| `-m tests.verify_phase4 --target dev` and `--target qa` | 168 / 168 | Eight prior worksheet queries, reader view security, original values and new period checks passed. |
+| `./run reconcile --seed 42 --target qa` and `-m tests.verify_phase5 --check-seed-42` | 161 + <1 | Shorter payment tail, all three histories passed. |
+| `-m tests.verify_phase5 --target dev` and `--target qa` | 230 / 231 | Two builds on the same data per target. The ten worksheet result sets and all generated audit artifacts matched between builds. |
+| `./run reconcile --target dev` and `--target qa` | 158 / 158 | Final artifacts byte-identical between targets. |
+| Saved `./run db build`, repeat source inspection, `./run db check` | 57 + 3 + 10 | 30 views and 15 dbt tests passed. Read-only restrictions intact. All 32 original per-farm table counts and fingerprints including audit timestamps matched. All three histories retained their original totals. See [Phase 4 counts](#before-and-after). |
+| `./run reconcile --saved` | 7 | All result files byte-identical to both final disposable targets. Daily and invoice CSVs unchanged from the pre-build baseline. Same reviews with the feed count table name added to its source reference. |
+| `-m tests.verify_phase5` | 6 | All ten statements as `farm_reader` returned 2, 1, 2, 8, 1, 3, 6, 1, 14 and 0 rows. |
+| `-m tests.verify_phase4`, `-m tests.verify_bags`, `sql/02_agreement_to_profit.sql`, `-m tests.verify_devdb` | 3 / 20 / <1 / 20 | All earlier reader checks passed, including the five agreement queries (1, 2, 3, 2, 1 rows) and all 500 × 40 daily CSV values. |
+
+**Other development failures fixed before saved build.** A dbt compile exposed the missing `ops.disposition` source declaration, corrected without DDL. Two added test cases initially assumed the calendar ended at the last due date and tried to add a null quantity via Python Counter. The source includes a service period through July 31 even though actual collections ended July 8. The revised checks preserve both dates and set a true null. All reruns passed.
+
+Other cases covered ISO week/year, leap day, calendar gaps, changed and overlapping terms, immutable invoice prices, no activity, unapplied receipts, missing shed evidence, a revised charge, repeated IDs across farms and tenants, and weighted cost versus the mean of daily rates. The independent checks use exact amounts and six-decimal display ratios. The dbt overlap and unapplied receipt checks flag ambiguity for review. They do not change source records.
+
+No required automated check remains unrun. The server was already running. No restart, reseed, production action, commit or push. Owner review in DBeaver is pending.
+
 ## Phase 4 reconciliation
 
 **December 29, 2026 · Local synthetic data only.** Owner confirmed Phase 3.1 review and authorized Phase 4. Started clean on `main` at `098af5d`, including `9073289`. The saved `layer_dev` was running. Initial `./run db status` and `./run db check` succeeded. Reader inspection used `farm_reader` with read-only mode on. Default scenario seed 20271223, organization `ORG-DEMO`, January 1, 2027 through May 14, 2028. Both alternative histories already existed. The direct history was checked first. [Worked amounts and assumptions](PHASE_4.md) · [Run these queries](../sql/04_reconciliation.sql)
