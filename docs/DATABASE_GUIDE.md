@@ -4,12 +4,16 @@ Start with **one sale**. A buyer collects eggs, the farm sends a bill, and the b
 
 Phase 3.1 adds [six tables and five views for bagged feed](#phase-31-feed-records) to the original 26 tables and 19 views. For every earlier example and row count, **filter to `farm_id = 'NTR-CYCLE'`** in `layer_dev`. The original synthetic cycle uses seed `20271223` and runs January 1, 2027 to May 14, 2028. Comparison histories repeat the same business events. The two short acceptance cases live separately.
 
+Phase 4 adds two views. Start with [the shed and stock walkthrough](PHASE_4.md) or open [the worksheet](../sql/04_reconciliation.sql).
+
 ## Find your starting point
 
 Double-click **Open Poultry DEV.command**. In DBeaver, expand **Poultry Farm DEV → layer_dev → Schemas**. For `ops.agreement`, choose **ops → Tables → agreement → Data**. For `report.fct_invoice`, choose **report → Views → fct_invoice → Data**. See [connection and restart help](DBEAVER.md).
 
 | I want to know… | Open this first | Read here |
 |---|---|---|
+| How much feed did the birds use? | `report.mart_feed_shed_daily` | [Feeding days](#phase-4-feed-reports) |
+| What stock was left on a date? | `report.mart_feed_stock_daily` | [Inventory](#phase-4-feed-reports) |
 | How did we decide the price? Did the buyer pay? | `ops.agreement` | [One sale](#one-sale-from-price-to-payment) · [Tables](#sales-and-payments) |
 | How do I read rows, keys and measures? | `report.fct_invoice` | [The basics](#how-to-read-the-database) |
 | What happened today or across the whole cycle? | `report.mart_cycle_daily` | [Farm reports](#farm-reports) |
@@ -49,7 +53,7 @@ Queries 2 and 4 also show a walk-in sale, `C-2027-07-05`. It has no agreement. I
 
 ## How to read the database
 
-A **table** stores records. A **view** runs a saved calculation or lookup when you open it. In this database, `ops` holds 32 tables and 3 working views. The 21 `report` views reuse those records. Seeing the same sale in both places is normal. Count it once.
+A **table** stores records. A **view** runs a saved calculation or lookup when you open it. In this database, `ops` holds 32 tables and 3 working views. The 23 `report` views reuse those records. Seeing the same sale in both places is normal. Count it once.
 
 | Word | Everyday meaning | Farm example |
 |---|---|---|
@@ -553,4 +557,20 @@ For these entries open [the S2 walkthrough](BAGGED_FEED.md). In all joins includ
 
 ### `report.mart_feed_period` — What did a kilogram cost across days?
 
-**View · Period summary.** One shed and flock for the loaded period. It sums matching costs and kg from `report.fct_feed_daily` before division. Read `missing_use_days`, `missing_cost_days` and `provisional_days`. A rate for covered days alone can hide missing observations.
+**View · Period summary.** One shed and flock over the loaded history. Compare expected feeding days with observed days. An absent day has no report. An unpriced day has evidence without a usable amount or quantity. Provisional days can have a cost and still lack supported use. These counts can overlap. In a full cycle, `period_inr_per_kg` is blank if coverage is incomplete, provisional or unexpected. `covered_inr_per_kg` uses just matched priced rows. Earlier standalone examples without a calendar keep their observed rate. Check `confirmed_inr_per_kg` for a rate free of provisional charges.
+
+## Phase 4 feed reports
+
+### `report.mart_feed_shed_daily` — What happened to feed in this shed today?
+
+**View · Daily fact.** One organization, farm, date, shed and flock. Start with bird positions and the calendar for rearing, or `ops.flock_release` for laying. A missing feed report still gets a row. An unexpected report gets a warning. Check `expected`, `observed`, `basis` and `review_reason` first.
+
+Think of April 29 in S2 in the visible simulation. The truck delivered zero. Staff loaded 1,050 kg from bags already there. The equipment started with 43 kg and ended empty, supporting 1,093 kg of use. The selected charge was ₹32,254.42. Grams per live bird and kg per dozen are calculated measures. A blank means the evidence or a denominator is missing. Feed ₹ per commercial egg covers only laying feed. Use `report.mart_daily` for full production cost.
+
+Match the five keys and `revision` to `report.fct_feed_lot_day` to inspect `lot_codes`. Each lot has its own row. Adding the shed cost once per lot would count it twice on a two-lot load. Collection grades are already summed for the shed.
+
+### `report.mart_feed_stock_daily` — What was left at closing time?
+
+**View · Daily inventory snapshot.** One organization, farm, date, store, item and valuation group. Opening plus signed change equals closing in both kg and INR. Follow `report.fct_feed_ledger` for movements and `report.fct_feed_carry` for bagged value. A traced group identifies a lot. `@average` keeps a pool intact and `@legacy` identifies the original item account.
+
+Filter to one closing day. A balance of 197 kg yesterday and 197 kg today is still 197 kg. Check `last_movement_day`, `observation_day` and `observed_variance_kg`. A count taken before an adjustment preserves the original discrepancy. `unresolved_book_kg` marks equipment whose book balance lacks a matching observation. Check it physically before treating it as usable stock.

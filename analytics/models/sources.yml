@@ -34,3 +34,5 @@ sources:
       - name: feed_origin
       - name: feed_revision
       - name: issue_evidence
+      - name: collection
+      - name: collection_line

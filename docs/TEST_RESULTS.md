@@ -1,5 +1,59 @@
 # Verification record
 
+## Phase 4 reconciliation
+
+**December 29, 2026 · Local synthetic data only.** Owner confirmed Phase 3.1 review and authorized Phase 4. Started clean on `main` at `098af5d`, including `9073289`. The saved `layer_dev` was running. Initial `./run db status` and `./run db check` succeeded. Reader inspection used `farm_reader` with read-only mode on. Default scenario seed 20271223, organization `ORG-DEMO`, January 1, 2027 through May 14, 2028. Both alternative histories already existed. The direct history was checked first. [Worked amounts and assumptions](PHASE_4.md) · [Run these queries](../sql/04_reconciliation.sql)
+
+### Before and after
+
+| History | Pre-build production → actual | Egg gross profit before → actual | Checks | Rules with zero failures / exercised | Reviews |
+|---|---:|---:|---:|---:|---:|
+| NTR-CYCLE | ₹31,708,989.01 → ₹31,708,989.01 | ₹1,568,270.28 → ₹1,568,270.28 | 162,770 | 25 / 25 | 3 |
+| NTR-BAGS-HIDDEN | ₹31,712,795.36 → ₹31,712,795.36 | ₹1,564,463.93 → ₹1,564,463.93 | 165,527 | 32 / 32 | 11 |
+| NTR-BAGS-VISIBLE | ₹31,712,795.36 → ₹31,712,795.36 | ₹1,564,463.93 → ₹1,564,463.93 | 165,585 | 30 / 30 | 5 |
+
+Each history separately retained **500 dates, 5,644,088 collected eggs, ₹33,277,192.97 sales and ₹632,555.64 unpaid at exit**. Each cleared 13 days later to ₹0. The new checks found zero errors. Review rows are counted separately from failures. The original flags are −7 kg of feed and −13 eggs on July 6, 2027 plus 197 kg of ready feed carried at ₹6,697.49. Both bag histories add two April 30 delivery-only flags. Hidden adds four load-only charges and two unresolved equipment balances. No physical quantity was inferred from a proxy.
+
+The original 21 `report` views were `dim_grade`, `fct_bird_close`, `fct_bird_daily`, `fct_buyer_close`, `fct_cost_pool`, `fct_feed_carry`, `fct_feed_daily`, `fct_feed_ledger`, `fct_feed_lot_day`, `fct_fifo`, `fct_invoice`, `fct_layer`, `fct_mill`, `fct_shed_cost`, `fct_stock`, `mart_cycle_daily`, `mart_daily`, `mart_feed_period`, `mart_period`, `stg_feed_revision` and `stg_movement`. Added `mart_feed_shed_daily` and `mart_feed_stock_daily`. All 23 enforce `security_invoker`. No migration changed.
+
+**Operational rows per farm.** A single number applies to each history independently. Triples follow direct / hidden / visible order. The reader compared per-farm row counts and order-independent fingerprints of complete stored rows including audit timestamps across all 32 tables. All counts and fingerprints matched before and after. The repeat inspection took 49 seconds.
+
+| Tables in `ops` | Counts in listed order |
+|---|---|
+| farm, flock, grade, bird_count, bird_event, bird_line | 1, 1, 5, 0, 600, 844 |
+| shed, cycle_day, flock_release, cost_pool | 4/5/5, 500, 720, 360 |
+| collection, collection_line, disposition, egg_count | 1,440, 7,200, 1,081, 1 |
+| expense, expense_split, agreement, quote | 1,972, 3,412, 1, 360 |
+| dispatch, invoice, receipt, allocation | 720, 720, 629, 812 |
+| feed_move, feed_purchase, issue_evidence | 1181/1208/1212, 86/89/89, 970/964/964 |
+| feed_event, feed_revision, feed_recipe, feed_lot, feed_origin | 0/16/20, 0/6/6, 0/1/1, 0/5/5, 0/8/16 |
+| feed_count, mill_batch | 1, 62 |
+
+### Commands and elapsed time
+
+Wall seconds per invocation on the Mac, rounded to whole seconds. DEV and QA refer to separate disposable PostgreSQL databases unless labelled saved. Some runs overlapped. Setup, queries and Python checks are included. Python commands use `.dev/bin/python`.
+
+| Command | Seconds | Evidence |
+|---|---:|---|
+| Pre-build `./run db check` and reader baseline | 10 + 49 | Role, histories, source counts, fingerprints and totals. Status checked separately. |
+| `./run example` | 3 | Two independent fixtures. |
+| `./run test` and `./run test --target qa` | 5 / 5 | 63 Python tests per target, including the original 62 supplied expectations across Cases A and B. 23 views and 12 dbt tests per build. |
+| `./run cycle` and `./run cycle --target qa` | 44 / 43 | Same archive as before Phase 4. |
+| `tests/verify_export.py` | <1 | 500 closes, 720 invoices, five grades and byte-identical ZIPs. SHA-256 `d51e8ad2ea70bef6806dcabcb95ad138991a49486109281dfcf05df7d11edb49`. |
+| `./run cycle --bagged` and `./run cycle --bagged --target qa` | 144 / 151 | Both paired comparisons passed. |
+| `./run reconcile --target dev` and `./run reconcile --target qa` | 145 / 145 | Default seed. All three histories passed on both targets. |
+| `./run reconcile --seed 42 --target qa` | 147 | 5,649,755 collected eggs per independent history. Zero failures on a second seed. |
+| Final full isolated DEV / QA with worksheet | 151 / 149 | Local harness ran the build, `reconciliation.runner.run`, `tests.verify_phase4.acceptance` and `worksheet`. Reproduce with `-m tests.verify_phase4 --target dev` or `--target qa`. Byte-identical final artifacts between targets. |
+| Saved `./run db build` and `./run db check` | 47 + 10 | Successful build, same reader restrictions and original totals. |
+| `./run reconcile --saved` | 5 | All result files byte-identical to final isolated DEV. |
+| `-m tests.verify_phase4` | 3 | Reader checked all eight statements, row counts 3, 6, 6, 2, 16, 8, 14, 9 and all three period selectors. |
+| `-m tests.verify_devdb` | 20 | All eight sale worksheet statements and all 500 × 40 daily cells matched. |
+| `-m tests.verify_bags` | 21 | Both original statements and the three histories reconciled. |
+
+**Fault detection.** A missing S2 issue while S3 reported triggered `FEED` and a blank farm use and production cost. A duplicate joined row triggered `GRAIN`. One paise on a FIFO slice triggered `FIFO`. A broken bird transfer triggered `TRANSFER`. A changed bank value date triggered `CASH`. Tests also rejected an empty history and omitted rule. Reposting identical business keys in the same isolated database preserved counts, values, balances and allocations. Existing tests covered late revision, repeated retry versus a second valid trip, unbalanced feed transfer, expense true-up and tenant access including both new views.
+
+**Development failure and correction.** The first expanded DEV test run failed one of 63 checks in 5 seconds. A day inside the active bag interval had an explicit incomplete observation. The corrected fixture also places an occupied day beyond the final event to test a genuinely absent record. Both targets then passed. The original 54-test suite, exploratory full snapshot and repeated seed run also passed. No required check remains unrun. Skipped `db start` because the server was already running and `db bags` because both histories existed. No migration, restoration, new database load into saved DEV, commit or push.
+
 ## Batch identifier compatibility
 
 **2026-12-29 · Documentation review.** Exercised the existing `farm.bags.submit` path in a disposable `farm.local.sandbox("dev")` using the [worked example](BATCH_BARCODES.md#worked-example). The two runs drew from the same two ingredient lots. The two-lot transfer posted four distinct legs. Its identical retry kept the shed at 52.5 kg. The second trip posted two more legs, bringing S2 to 60 kg. Both transfers conserved value. Changing the second trip under the same ID was rejected. Attempting 25 + 26 kg against 50.5 kg left the balances unchanged. Use remained unknown and the basis was `delivery_proxy`.

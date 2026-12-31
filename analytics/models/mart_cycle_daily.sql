@@ -12,10 +12,10 @@ with birds as materialized (
            sum(value_paise) filter (where kind='count_adjustment') as correction_paise
     from {{ source('ops','feed_move') }} group by org_id,farm_id,day
 ), evidence as materialized (
-    select org_id,farm_id,day, count(*) as coverage,
-           case when count(used_kg)=count(*) then sum(used_kg) end as consumed_kg,
-           case when count(used_paise)=count(*) then sum(used_paise) end as consumed_paise
-    from {{ ref('fct_feed_daily') }} group by org_id,farm_id,day
+    select org_id,farm_id,day, count(*) as coverage, bool_or(not observed or not expected or incomplete) as gap,
+           case when count(used_kg)=count(*) and bool_and(expected and observed) then sum(used_kg) end as consumed_kg,
+           case when count(use_inr)=count(*) and bool_and(expected and observed) then sum(use_inr)*100 end as consumed_paise
+    from {{ ref('mart_feed_shed_daily') }} group by org_id,farm_id,day
 ), mill as materialized (
     select org_id,farm_id,day,sum(loss_kg) as loss_kg,sum(conversion_paise) as conversion
     from {{ source('ops','mill_batch') }} group by org_id,farm_id,day
@@ -33,10 +33,10 @@ with birds as materialized (
         coalesce(corrections,0) as corrections, coalesce(sold_hens,0) as sold_hens,
         coalesce(closing_birds,0) as closing_birds, spent_hen_paise/100.0 as spent_hen_income_inr,
         coalesce(purchased_kg,0) as purchased_kg,coalesce(loss_kg,0) as mill_loss_kg,
-        case when coverage is null then 0 else consumed_kg end as consumed_kg,coalesce(correction_kg,0) as feed_adjustment_kg,
+        case when phase in ('exit','settlement') and coverage is null then 0 else consumed_kg end as consumed_kg,coalesce(correction_kg,0) as feed_adjustment_kg,
         coalesce(purchased_paise,0)/100.0 as purchased_inr,coalesce(conversion,0)/100.0 as conversion_inr,
         coalesce(correction_paise,0)/100.0 as feed_adjustment_inr,
-        case when coverage is null then 0 else consumed_paise end/100.0 as feed_used_inr, coalesce(expense,0)/100.0 as expense_inr,
+        case when phase in ('exit','settlement') and coverage is null then 0 else consumed_paise end/100.0 as feed_used_inr, coalesce(expense,0)/100.0 as expense_inr,
         sum(coalesce(net_kg,0)) over w as closing_feed_kg,
         sum(coalesce(net_paise,0)) over w /100.0 as closing_feed_inr,
         (case when phase='rearing' then chick_paise+consumed_paise+expense else 0 end)/100.0 as rearing_inr,
@@ -49,7 +49,9 @@ with birds as materialized (
         coalesce(sales_inr,0) as sales_inr,
         case when phase='lay' then cost_of_eggs_sold_inr else 0 end as cost_of_eggs_sold_inr,
         case when phase='lay' then gross_profit_inr else 0 end as gross_profit_inr,
-        feed_provisional,feed_incomplete,feed_cost_inr as selected_lay_feed_inr,
+        feed_provisional,
+        case when phase in ('lay','rearing') then coalesce(gap,true) or coalesce(feed_incomplete,false)
+             else feed_incomplete end as feed_incomplete,feed_cost_inr as selected_lay_feed_inr,
         coalesce(cash,0)/100.0 as cash_inr,coalesce(bank,0)/100.0 as bank_inr
     from {{ source('ops','cycle_day') }}
     left join birds using (org_id,farm_id,day)

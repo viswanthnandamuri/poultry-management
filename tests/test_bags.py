@@ -309,3 +309,26 @@ class BagTests(unittest.TestCase):
         self.assertEqual((a["cost_paise"],b["cost_paise"]),(None,2960000))
         self.assertIsNone(b["used_kg"])
         self.assertEqual(len(self.rows("ops.feed_move","and kind='dispense'")),0)
+
+    def test_zero_proxy_absent_and_unpriced_have_distinct_coverage(self):
+        self.post(buy("M",4,30,dst="S2"),count(line("M",4,50)),
+                  buy("P",4,30,dst="S3"),row("unknown","exception","10:00",NEXT,origin="S3",reason="lost label",bags=1))
+        with self.l.batch():
+            for day in (DAY,NEXT,"2027-07-03"):
+                self.l.post("cycle_day",["day"],day=day,flock="F",phase="lay",chick_paise=0,spent_hen_paise=0)
+                for shed in ("S2","S3"):
+                    self.l.post("flock_release",["flock","day","shed"],flock="F",day=day,shed=shed,
+                                live_birds=100,released_paise=0)
+        # The adapter records an explicit incomplete result while there is activity.
+        # After the final event the independent calendar alone supplies the missing rows.
+        zero,proxy,open_day,unpriced,missing,_=self.rows("report.mart_feed_shed_daily","order by day,shed")
+        self.assertTrue(open_day["incomplete"])
+        self.assertEqual((zero["loaded_kg"],zero["selected_inr"],zero["observed"]),(0,0,True))
+        self.assertIsNone(zero["selected_inr_per_kg"])
+        self.assertEqual((proxy["basis"],proxy["selected_inr"],proxy["used_kg"]),("delivery_proxy",6000,None))
+        self.assertIsNone(proxy["use_g_per_bird"])
+        self.assertEqual((missing["observed"],unpriced["observed"]),(False,True))
+        s2,s3=self.rows("report.mart_feed_period","order by shed")
+        self.assertEqual((s2["absent_days"],s2["unpriced_days"]),(1,1))
+        self.assertEqual((s3["absent_days"],s3["unpriced_days"],s3["provisional_days"]),(1,1,2))
+        self.assertEqual((s3["period_inr_per_kg"],s3["covered_inr_per_kg"]),(None,30))

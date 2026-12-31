@@ -35,21 +35,27 @@ def report(db, cycle=False):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["example", "test", "cycle"])
+    parser.add_argument("action", choices=["example", "test", "cycle", "reconcile"])
+    parser.add_argument("--saved",action="store_true",help="Read the saved DEV histories as farm_reader")
     parser.add_argument("--seed", type=int)
     parser.add_argument("--bagged",action="store_true",help="Compare two bagged histories with the direct cycle")
     parser.add_argument("--target", choices=DATABASES, default="dev")
     args = parser.parse_args()
-    if args.seed is not None and args.action != "cycle":
-        parser.error("--seed is for cycle runs only")
+    if args.seed is not None and args.action not in ("cycle","reconcile"):
+        parser.error("--seed is for generated histories only")
     if args.bagged and args.action != "cycle":
         parser.error("--bagged is for cycle runs only")
+    if args.saved:
+        if args.action!="reconcile" or args.target!="dev" or args.seed is not None:
+            parser.error("--saved is only for reconcile on existing DEV, without --seed")
+        from reconciliation.runner import saved
+        sys.exit(saved())
     with sandbox(args.target) as (db, admin, dsn):
-        if args.action == "cycle":
+        if args.action in ("cycle","reconcile"):
             p = scenario(args.seed)
             rows = list(generate(p))
             load_cycle(Ledger(db, TENANT, "NTR-CYCLE"), p, rows)
-            if args.bagged:
+            if args.bagged or args.action=="reconcile":
                 from .bag_cycle import paired, compare
                 paired(db,p["seed"])
         else:
@@ -58,6 +64,9 @@ def main():
         # Each run has fresh tables. Give the planner real cardinalities before FIFO joins.
         admin.execute("analyze")
         build(args.target, dsn)
+        if args.action=="reconcile":
+            from reconciliation.runner import run
+            sys.exit(run(db, f"{args.target}-{p['seed']}"))
         if args.bagged:
             compare(db)
         elif args.action == "cycle":
@@ -69,11 +78,13 @@ def main():
             from tests.test_ledger import Acceptance
             from tests.test_cycle import CycleTests
             from tests.test_bags import BagTests
+            from tests.test_reconciliation import ReconciliationTests
+            ReconciliationTests.db = db
             BagTests.db = db
             Acceptance.db, Acceptance.admin, Acceptance.dsn = db, admin, dsn
             CycleTests.db = db
             suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(cls)
-                                       for cls in (Acceptance,CycleTests,BagTests))
+                                       for cls in (Acceptance,CycleTests,BagTests,ReconciliationTests))
             result = unittest.TextTestRunner(verbosity=2).run(suite)
             if not result.wasSuccessful():
                 sys.exit(1)

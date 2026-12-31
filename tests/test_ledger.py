@@ -214,7 +214,8 @@ class Acceptance(unittest.TestCase):
         other_dsn = dict(self.dsn, user=other, password=create_login(self.admin, other))
         with psycopg.connect(**other_dsn) as db:
             for table in ("ops.invoice","ops.bird_event","ops.feed_move","ops.flock_release",
-                          "ops.expense_split","report.fct_bird_close","report.fct_shed_cost"):
+                          "ops.expense_split","report.fct_bird_close","report.fct_shed_cost",
+                          "report.mart_feed_shed_daily","report.mart_feed_stock_daily","report.mart_feed_period"):
                 self.assertEqual(db.execute(f"select * from {table}").fetchall(), [])
             self.assertEqual(db.execute("select * from report.mart_period").fetchall(), [])
             with self.assertRaises(psycopg.errors.InsufficientPrivilege):

@@ -4,6 +4,20 @@ Layer farm in NTR district, Andhra Pradesh. Run two independent acceptance examp
 
 **Resuming from a phone?** Start at [PROGRESS.md](PROGRESS.md). See the [operating rules and diagram](docs/BUSINESS_RULES.md), [decisions](DECISIONS.md) and [verified numbers](docs/TEST_RESULTS.md).
 
+## Phase 4 · Reconciliation
+
+Start with the [worked comparison and recovery guide](docs/PHASE_4.md), [eight read-only DBeaver queries](sql/04_reconciliation.sql) and [test evidence](docs/TEST_RESULTS.md#phase-4-reconciliation). Each run audits the original history first, then each bagged alternative separately.
+
+```sh
+./run reconcile --target dev
+./run reconcile --target qa
+./run reconcile --target qa --seed 42
+./run reconcile --saved
+.dev/bin/python -m tests.verify_phase4
+```
+
+The first three commands build disposable databases. The last two need the existing saved histories and reporting views on this Mac. The reader path has no load or rebuild step. Outputs live under ignored `output/reconciliation/`, separate from the portable Phase 3 ZIP. An audit error exits nonzero. Review flags identify uncertainties such as delivery-only costs.
+
 ## Phase 3.1 · Bagged feed
 
 The [future barcode workflow](docs/BATCH_BARCODES.md) describes reusable lot and shed identifiers, partial withdrawals and the rules that manual entry and scanning will share.

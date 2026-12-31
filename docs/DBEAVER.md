@@ -2,6 +2,16 @@
 
 The saved connection **Poultry Farm DEV** opens `layer_dev` on this Mac. The original cycle `NTR-CYCLE` uses seed 20271223. The 500 days run from January 1, 2027 through May 14, 2028. **Filter to a single farm ID.** The two new comparison histories repeat the same birds and sales. The two short acceptance cases remain isolated.
 
+## Review Phase 4
+
+Use the existing connection. Refresh **report → Views** after the build. Open [04_reconciliation.sql](../sql/04_reconciliation.sql), choose **Poultry Farm DEV** in the editor and execute one statement at a time. [The five-minute guide](PHASE_4.md#first-five-minutes-in-dbeaver) explains the expected rows.
+
+- **2 → 3 → 4** follows S2's overnight feed into cost per egg, the mill and purchase receipts.
+- **5 → 6 → 8** shows stock at a cutoff, exceptions and missing or provisional coverage. A blank use field means unknown. Keep hidden equipment out of any verified physical total.
+- **1** lets you choose the farm, date and day, Monday week or calendar month. **7** follows egg payments after flock exit.
+
+From the project folder use `./run reconcile --saved`, then `.dev/bin/python -m tests.verify_phase4`. Both use the restricted reader. For this saved database no reseeding or comparison load is needed. See [recovery](PHASE_4.md#recovery-on-this-mac) if the reports are unavailable.
+
 ## Review bagged feed
 
 Open [03_bagged_feed.sql](../sql/03_bagged_feed.sql) and run each statement separately. In **report → Views → fct_feed_daily → Data** choose `NTR-BAGS-HIDDEN` or `NTR-BAGS-VISIBLE`, S2 and April 28–30, 2028. Compare `delivered_kg`, `loaded_kg`, `used_kg` and `basis`. See [the worked example](BAGGED_FEED.md).

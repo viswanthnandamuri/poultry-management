@@ -10,3 +10,4 @@ analytics/dbt_packages/
 analytics/.user.yml
 /output/cycle-*/
 /output/cycle-*.zip
+/output/reconciliation/
